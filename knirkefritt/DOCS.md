@@ -143,7 +143,7 @@ Når du bare rekker toget hvis du skynder deg, anbefaler ikke appen noe. Den vis
 ```
 Ta 08:08 eller 08:38
 SKYND DEG  08:08              Gå 07:57 · om 4 min · fremme 08:41
-GÅ ROLIG   08:38  +30 min fremme  Gå 08:20 · om 27 min · fremme 09:11
+GÅ ROLIG   08:38  +30 min         Gå 08:20 · om 27 min · fremme 09:11
 ```
 
 I Home Assistant finner du det samme i `rolig_alternativ`, og `beskrivelse` blir for eksempel:

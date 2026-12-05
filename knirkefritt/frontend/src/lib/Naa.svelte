@@ -150,7 +150,7 @@
           <span class="etikett">Gå rolig</span>
           <b>{klokke(rolig.planlagt_avgang)}</b>
           {#if rolig.status !== 'knirkefritt'}<span class="advarsel">{rolig.grunner.join(' · ')}</span>{/if}
-          <em class="senere">+{senereFremme} min fremme</em>
+          <em class="senere">+{senereFremme} min</em>
           <span class="linje">
             Gå {klokke(rolig.gaa_senest)} · om {minutterTil(rolig.gaa_senest, naaTid)} min · fremme {klokke(rolig.forventet_ankomst)}
           </span>

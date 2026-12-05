@@ -3,7 +3,7 @@
   import Ikon from './Ikon.svelte';
   import Avgang from './Avgang.svelte';
   import StrekningsArk from './StrekningsArk.svelte';
-  import { hentNaa, lagretNaa, klokke, minutterTil, hentInnstillinger, velgStrekning } from './api.js';
+  import { hentNaa, lagretNaa, klokke, gaaStatus, gaaTekst, hentInnstillinger, velgStrekning } from './api.js';
   import { tema } from './tema.svelte.js';
 
   const OPPDATER_HVERT_MS = 30_000;
@@ -19,7 +19,7 @@
 
   const gangtid = $derived(data?.strekning.gangtid_min ?? 0);
   const anbefalt = $derived(data?.avganger.find((a) => klokke(a.planlagt_avgang) === data.dom.anbefalt));
-  const gaaOm = $derived(anbefalt ? minutterTil(anbefalt.gaa_senest, naaTid) : null);
+  const gaa = $derived(gangtid && anbefalt ? gaaStatus(anbefalt, naaTid) : null);
 
   async function oppdater() {
     if (laster) return;
@@ -120,8 +120,8 @@
     <div>
       <h1>{data.dom.tittel}</h1>
       <p>{data.dom.undertekst}</p>
-      {#if gangtid && gaaOm !== null && gaaOm <= 60}
-        <span class="nedtelling">{gaaOm <= 0 ? 'Gå nå!' : `Gå ${data.dom.gaa_senest} · om ${gaaOm} min`}</span>
+      {#if gaa && gaa.om <= 60}
+        <span class="nedtelling {gaa.type}">{gaaTekst(gaa)}</span>
       {/if}
     </div>
   </section>
@@ -271,6 +271,11 @@
     color: var(--fg);
     font-size: 14px;
     font-weight: 600;
+  }
+  .nedtelling.skynd,
+  .nedtelling.naa {
+    background: var(--warn);
+    color: var(--bg);
   }
   .dom-ikon {
     display: flex;

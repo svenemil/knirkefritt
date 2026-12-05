@@ -98,15 +98,26 @@
   {/each}
 
   <h2>Gangtid til perrongen</h2>
-  <p class="hjelp">Fra du går til du står på perrongen. Tog du ikke rekker, skjules, og du ser når du må gå.</p>
+  <p class="hjelp">Fra du går til du står på perrongen. Appen sier når du må gå, og når du må skynde deg. Tog du ikke rekker selv om du skynder deg, skjules.</p>
   <section class="kort skjema">
     {#each innst.strekninger as s}
       <div class="gangtid">
         <span>Til {s.fra_navn}<small>{navn(s)}</small></span>
-        <div class="teller">
-          <button aria-label="Kortere gangtid til {s.fra_navn}" onclick={() => { s.gangtid_min = Math.max(0, s.gangtid_min - 1); endret(); }}>−</button>
-          <span><b>{s.gangtid_min}</b> min</span>
-          <button aria-label="Lengre gangtid til {s.fra_navn}" onclick={() => { s.gangtid_min = Math.min(120, s.gangtid_min + 1); endret(); }}>+</button>
+        <div class="tempo">
+          <span>Vanlig</span>
+          <div class="teller">
+            <button aria-label="Kortere vanlig gangtid til {s.fra_navn}" onclick={() => { s.gangtid_min = Math.max(0, s.gangtid_min - 1); s.gangtid_rask_min = Math.min(s.gangtid_rask_min ?? s.gangtid_min, s.gangtid_min); endret(); }}>−</button>
+            <span><b>{s.gangtid_min}</b> min</span>
+            <button aria-label="Lengre vanlig gangtid til {s.fra_navn}" onclick={() => { s.gangtid_min = Math.min(120, s.gangtid_min + 1); endret(); }}>+</button>
+          </div>
+        </div>
+        <div class="tempo">
+          <span>Skynder meg</span>
+          <div class="teller">
+            <button aria-label="Kortere gangtid til {s.fra_navn} når du skynder deg" onclick={() => { s.gangtid_rask_min = Math.max(0, (s.gangtid_rask_min ?? s.gangtid_min) - 1); endret(); }}>−</button>
+            <span><b>{s.gangtid_rask_min ?? s.gangtid_min}</b> min</span>
+            <button aria-label="Lengre gangtid til {s.fra_navn} når du skynder deg" onclick={() => { s.gangtid_rask_min = Math.min(s.gangtid_min, (s.gangtid_rask_min ?? s.gangtid_min) + 1); endret(); }}>+</button>
+          </div>
         </div>
       </div>
     {/each}
@@ -245,9 +256,19 @@
 
   .gangtid {
     display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .tempo {
+    display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+    color: var(--dempet);
+    font-size: 15px;
+  }
+  .tempo .teller span {
+    color: var(--fg);
   }
   .gangtid + .gangtid {
     padding-top: 12px;
@@ -278,6 +299,7 @@
   }
   .teller span {
     min-width: 52px;
+    white-space: nowrap;
     text-align: center;
   }
   .teller b {

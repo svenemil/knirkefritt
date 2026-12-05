@@ -39,7 +39,8 @@ class Avgang(BaseModel):
     grunner: list[str]
     min_avgang: bool
     meldinger: list[Melding]
-    gaa_senest: datetime  # forventet avgang minus gangtid
+    gaa_senest: datetime  # forventet avgang minus gangtid i vanlig tempo
+    gaa_senest_rask: datetime  # forventet avgang minus gangtid når du skynder deg
 
     @property
     def tid(self) -> str:
@@ -52,6 +53,7 @@ class Dom(BaseModel):
     anbefalt: str | None
     undertekst: str
     gaa_senest: str | None = None  # HH:MM, når gangtid er satt
+    gaa_senest_rask: str | None = None
 
 
 def _norsk(tekster: list[dict] | None) -> str | None:
@@ -69,7 +71,7 @@ def _minutter(fra: datetime, til: datetime) -> int:
 
 
 def til_avgang(leg: dict, terskel_min: int, mine_avganger: list[str],
-               gangtid_min: int = 0) -> Avgang:
+               gangtid_min: int = 0, gangtid_rask_min: int | None = None) -> Avgang:
     fra, til = leg["fromEstimatedCall"], leg["toEstimatedCall"]
     planlagt = datetime.fromisoformat(fra["aimedDepartureTime"])
     forventet = datetime.fromisoformat(fra["expectedDepartureTime"])
@@ -121,15 +123,17 @@ def til_avgang(leg: dict, terskel_min: int, mine_avganger: list[str],
         min_avgang=planlagt.strftime("%H:%M") in mine_avganger,
         meldinger=meldinger,
         gaa_senest=forventet - timedelta(minutes=gangtid_min),
+        gaa_senest_rask=forventet - timedelta(
+            minutes=gangtid_min if gangtid_rask_min is None else gangtid_rask_min),
     )
 
 
 def kan_rekkes(avganger: list[Avgang], naa: datetime) -> list[Avgang]:
-    """Fjerner avganger du ikke rekker å gå til.
+    """Fjerner avganger du ikke rekker å gå til, selv om du skynder deg.
 
     Bruker forventet avgang, så et forsinket tog du ellers ville ha mistet, blir stående.
     """
-    return [a for a in avganger if a.gaa_senest >= naa.replace(second=0, microsecond=0)]
+    return [a for a in avganger if a.gaa_senest_rask >= naa.replace(second=0, microsecond=0)]
 
 
 def velg_avganger(avganger: list[Avgang], antall: int = 2) -> tuple[list[Avgang], list[Avgang]]:
@@ -172,4 +176,5 @@ def lag_dom(hoved: list[Avgang], gangtid_min: int = 0) -> Dom:
         undertekst += f" · {hoved[0].tid} har avvik"
     return Dom(status=valgt.status, tittel=TITLER[valgt.status], anbefalt=valgt.tid,
                undertekst=undertekst,
-               gaa_senest=valgt.gaa_senest.strftime("%H:%M") if gangtid_min else None)
+               gaa_senest=valgt.gaa_senest.strftime("%H:%M") if gangtid_min else None,
+               gaa_senest_rask=valgt.gaa_senest_rask.strftime("%H:%M") if gangtid_min else None)

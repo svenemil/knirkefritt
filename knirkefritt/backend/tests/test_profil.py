@@ -52,3 +52,10 @@ def test_auto_fjerner_overstyring():
     tilstand = velg_strekning(STANDARD, Tilstand(), "oslo-brakeroya", t(8, "07:50"))
     tilstand = velg_strekning(STANDARD, tilstand, None, t(8, "07:51"))
     assert aktiv_strekning(STANDARD, tilstand, t(8, "07:52")).modus == "auto"
+
+
+def test_rask_gangtid_kan_ikke_vaere_tregere_enn_vanlig():
+    from knirkefritt_app.innstillinger import Strekning
+    s = Strekning(id="x", fra="a", fra_navn="A", til="b", til_navn="B", gangtid_min=10, gangtid_rask_min=15)
+    assert s.gangtid_rask_min == 10
+    assert Strekning(id="x", fra="a", fra_navn="A", til="b", til_navn="B", gangtid_min=12).gangtid_rask_min == 12

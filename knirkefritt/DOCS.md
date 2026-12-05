@@ -89,6 +89,8 @@ Slik ser svaret fra `/api/ha` ut:
   "gangtid_min": 18,
   "gaa_senest": "2026-12-08T08:20:00+01:00",
   "gaa_om_min": 12,
+  "gaa_senest_rask": "2026-12-08T08:27:00+01:00",
+  "skynd_deg": false,
   "avvik": true,
   "neste_tid": "08:08",
   "neste_forsinkelse_min": 6,
@@ -123,10 +125,16 @@ automation:
 
 ## Eksempel: «tid for å gå»
 
-Sett gangtiden til perrongen per strekning under **Innstillinger** i appen (for eksempel 18 min til Brakerøya og 12 min til Oslo S). Da får du dette:
+Under **Innstillinger** i appen setter du gangtiden til perrongen for hver strekning, både i vanlig tempo og når du skynder deg. For eksempel 18 og 11 minutter til Brakerøya, og 12 minutter til Oslo S. Da får du dette:
 
-- Tog du ikke rekker å gå til, vises ikke. Unntaket er når toget er forsinket nok til at du likevel rekker det.
-- Appen viser «Gå 08:20 · om 12 min» for hver avgang.
+| Klokka (toget går 08:08) | Appen viser |
+|---|---|
+| 07:45 | «Gå 07:50 · om 5 min» |
+| 07:53 | «Skynd deg · gå 07:57 · om 4 min» (oransje) |
+| 07:58 | Toget skjules, fordi du ikke rekker det |
+
+- Er toget forsinket, regnes tidene ut fra når det faktisk går.
+- `skynd_deg` er `true` når den anbefalte avgangen bare rekkes hvis du skynder deg.
 - `sensor.knirkefritt_ga_senest` er et tidspunkt som du kan bruke direkte som trigger:
 
 ```yaml

@@ -2,7 +2,7 @@
 
 ## 0.1.0
 
-- Gangtid til perrongen per strekning: tog du ikke rekker, skjules, og «Gå 08:20 · om 12 min» vises.
+- Gangtid til perrongen per strekning, i vanlig tempo og når du skynder deg. Appen viser «Gå 08:20 · om 12 min» eller «Skynd deg · gå 08:27». Tog du ikke rekker, skjules.
 
 - Første versjon: de neste avgangene med status (knirkefritt, knirk eller innstilt) fra Entur.
 - Mobilvennlig webapp (PWA) med lyst og mørkt tema.

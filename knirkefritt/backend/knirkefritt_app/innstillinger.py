@@ -24,7 +24,15 @@ class Strekning(BaseModel):
     til: str = Field(description="NSR-ID for ankomststasjon")
     til_navn: str
     gangtid_min: int = Field(default=0, ge=0, le=120,
-                             description="Minutter fra du går til du står på perrongen")
+                             description="Minutter fra du går til du står på perrongen, i vanlig tempo")
+    gangtid_rask_min: int | None = Field(default=None, ge=0, le=120,
+                                         description="Minutter når du skynder deg (standard: som vanlig)")
+
+    @model_validator(mode="after")
+    def _rask_er_ikke_tregere(self) -> "Strekning":
+        if self.gangtid_rask_min is None or self.gangtid_rask_min > self.gangtid_min:
+            self.gangtid_rask_min = self.gangtid_min
+        return self
 
     @property
     def navn(self) -> str:
@@ -80,7 +88,7 @@ OSLO_S = "NSR:StopPlace:59872"
 STANDARD = Innstillinger(
     strekninger=[
         Strekning(id="brakeroya-oslo", fra=BRAKEROYA, fra_navn="Brakerøya", til=OSLO_S, til_navn="Oslo S",
-                  gangtid_min=18),
+                  gangtid_min=18, gangtid_rask_min=11),
         Strekning(id="oslo-brakeroya", fra=OSLO_S, fra_navn="Oslo S", til=BRAKEROYA, til_navn="Brakerøya",
                   gangtid_min=12),
     ],

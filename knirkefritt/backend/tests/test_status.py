@@ -87,6 +87,15 @@ def test_tog_du_ikke_rekker_skjules():
     assert [a.tid for a in hoved] == ["08:38", "09:08"]
 
 
+def test_skynder_du_deg_rekker_du_mer():
+    # 18 min vanlig, 11 min raskt: 08:08 kan rekkes til 07:57.
+    alle = [til_avgang(leg(t), 3, MINE, 18, 11) for t in ["08:08", "08:38"]]
+    assert [a.tid for a in kan_rekkes(alle, KL("07:55"))] == ["08:08", "08:38"]
+    assert [a.tid for a in kan_rekkes(alle, KL("07:57"))] == ["08:08", "08:38"]
+    assert [a.tid for a in kan_rekkes(alle, KL("07:58"))] == ["08:38"]
+    assert alle[0].gaa_senest_rask == KL("07:57")
+
+
 def test_forsinket_tog_kan_rekkes_likevel():
     # 08:08 er 6 min forsinket: må gå senest 07:56, så kl. 07:55 rekker du den.
     alle = [til_avgang(leg("08:08", "08:14"), 3, MINE, 18), til_avgang(leg("08:38"), 3, MINE, 18)]

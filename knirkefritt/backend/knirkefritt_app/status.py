@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Literal
 
 from pydantic import BaseModel
@@ -39,6 +39,7 @@ class Avgang(BaseModel):
     grunner: list[str]
     min_avgang: bool
     meldinger: list[Melding]
+    gaa_senest: datetime  # forventet avgang minus gangtid
 
     @property
     def tid(self) -> str:
@@ -50,6 +51,7 @@ class Dom(BaseModel):
     tittel: str
     anbefalt: str | None
     undertekst: str
+    gaa_senest: str | None = None  # HH:MM, når gangtid er satt
 
 
 def _norsk(tekster: list[dict] | None) -> str | None:
@@ -66,7 +68,8 @@ def _minutter(fra: datetime, til: datetime) -> int:
     return round((til - fra).total_seconds() / 60)
 
 
-def til_avgang(leg: dict, terskel_min: int, mine_avganger: list[str]) -> Avgang:
+def til_avgang(leg: dict, terskel_min: int, mine_avganger: list[str],
+               gangtid_min: int = 0) -> Avgang:
     fra, til = leg["fromEstimatedCall"], leg["toEstimatedCall"]
     planlagt = datetime.fromisoformat(fra["aimedDepartureTime"])
     forventet = datetime.fromisoformat(fra["expectedDepartureTime"])
@@ -117,7 +120,16 @@ def til_avgang(leg: dict, terskel_min: int, mine_avganger: list[str]) -> Avgang:
         grunner=grunner,
         min_avgang=planlagt.strftime("%H:%M") in mine_avganger,
         meldinger=meldinger,
+        gaa_senest=forventet - timedelta(minutes=gangtid_min),
     )
+
+
+def kan_rekkes(avganger: list[Avgang], naa: datetime) -> list[Avgang]:
+    """Fjerner avganger du ikke rekker å gå til.
+
+    Bruker forventet avgang, så et forsinket tog du ellers ville ha mistet, blir stående.
+    """
+    return [a for a in avganger if a.gaa_senest >= naa.replace(second=0, microsecond=0)]
 
 
 def velg_avganger(avganger: list[Avgang], antall: int = 2) -> tuple[list[Avgang], list[Avgang]]:
@@ -140,7 +152,7 @@ def velg_avganger(avganger: list[Avgang], antall: int = 2) -> tuple[list[Avgang]
     return hoved, senere[:4]
 
 
-def lag_dom(hoved: list[Avgang]) -> Dom:
+def lag_dom(hoved: list[Avgang], gangtid_min: int = 0) -> Dom:
     if not hoved:
         return Dom(status="knirk", tittel="Ingen avganger", anbefalt=None,
                    undertekst="Fant ingen direkte tog akkurat nå")
@@ -155,9 +167,9 @@ def lag_dom(hoved: list[Avgang]) -> Dom:
                        undertekst="Begge avgangene er innstilt")
         valgt = min(gaar, key=lambda a: a.forventet_ankomst)
 
-    if valgt is hoved[0]:
-        undertekst = f"Ta {valgt.tid}"
-    else:
-        undertekst = f"Ta {valgt.tid} · {hoved[0].tid} har avvik"
+    undertekst = f"Ta {valgt.tid}"
+    if valgt is not hoved[0]:
+        undertekst += f" · {hoved[0].tid} har avvik"
     return Dom(status=valgt.status, tittel=TITLER[valgt.status], anbefalt=valgt.tid,
-               undertekst=undertekst)
+               undertekst=undertekst,
+               gaa_senest=valgt.gaa_senest.strftime("%H:%M") if gangtid_min else None)

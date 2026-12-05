@@ -50,3 +50,10 @@ export const velgStrekning = (id) =>
 
 export const klokke = (iso) =>
   new Date(iso).toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Oslo' });
+
+/** Hele minutter til `iso`, regnet som på en klokke (sekundene i «nå» teller ikke). */
+export function minutterTil(iso, naa = new Date()) {
+  const hel = new Date(naa);
+  hel.setSeconds(0, 0);
+  return Math.floor((new Date(iso) - hel) / 60000);
+}

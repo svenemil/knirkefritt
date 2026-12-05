@@ -30,7 +30,7 @@ from .innstillinger import (
     les_tilstand,
 )
 from .profil import AktivStrekning, aktiv_strekning, velg_strekning
-from .status import Avgang, Dom, Melding, lag_dom, til_avgang, velg_avganger
+from .status import Avgang, Dom, Melding, kan_rekkes, lag_dom, til_avgang, velg_avganger
 
 TZ = ZoneInfo("Europe/Oslo")
 STATIC_DIR = Path(os.environ.get("KNIRKEFRITT_STATIC", Path(__file__).parents[2] / "frontend" / "dist"))
@@ -63,6 +63,7 @@ class AktivSvar(BaseModel):
     modus: str
     vindu: str | None
     manuell_til: datetime | None
+    gangtid_min: int
 
 
 class NaaSvar(BaseModel):
@@ -81,7 +82,7 @@ class VelgStrekning(BaseModel):
 def _aktiv_svar(innst: Innstillinger, aktiv: AktivStrekning) -> AktivSvar:
     s = innst.strekning(aktiv.strekning_id)
     return AktivSvar(strekning=s.id, navn=s.navn, modus=aktiv.modus, vindu=aktiv.vindu,
-                     manuell_til=aktiv.manuell_til)
+                     manuell_til=aktiv.manuell_til, gangtid_min=s.gangtid_min)
 
 
 async def _hent_naa(request: Request, strekning_id: str | None) -> NaaSvar:
@@ -102,8 +103,8 @@ async def _hent_naa(request: Request, strekning_id: str | None) -> NaaSvar:
         log.warning("%s", e)
         raise HTTPException(502, str(e)) from e
 
-    alle = [til_avgang(leg, innst.terskel_forsinkelse_min, mine) for leg in legs]
-    hoved, senere = velg_avganger(alle)
+    alle = [til_avgang(leg, innst.terskel_forsinkelse_min, mine, s.gangtid_min) for leg in legs]
+    hoved, senere = velg_avganger(kan_rekkes(alle, tid))
 
     meldinger: dict[str, Melding] = {}
     for a in hoved:
@@ -112,7 +113,7 @@ async def _hent_naa(request: Request, strekning_id: str | None) -> NaaSvar:
 
     return NaaSvar(
         strekning=_aktiv_svar(innst, aktiv),
-        dom=lag_dom(hoved),
+        dom=lag_dom(hoved, s.gangtid_min),
         avganger=hoved,
         senere=senere,
         meldinger=list(meldinger.values()),
@@ -165,6 +166,7 @@ async def api_ha(request: Request):
         return JSONResponse(status_code=e.status_code, content={"status": "ukjent", "feil": e.detail})
 
     neste = svar.avganger[0] if svar.avganger else None
+    anbefalt = next((a for a in svar.avganger if a.tid == svar.dom.anbefalt), None)
     return {
         "strekning": svar.strekning.navn,
         "strekning_id": svar.strekning.strekning,
@@ -172,7 +174,13 @@ async def api_ha(request: Request):
         "status": svar.dom.status,
         "tittel": svar.dom.tittel,
         "anbefalt": svar.dom.anbefalt,
-        "beskrivelse": svar.dom.undertekst,
+        "gangtid_min": svar.strekning.gangtid_min,
+        "gaa_senest": anbefalt.gaa_senest.isoformat() if anbefalt else None,
+        "gaa_om_min": max(0, int((anbefalt.gaa_senest - svar.oppdatert.replace(second=0, microsecond=0))
+                                 .total_seconds() // 60))
+        if anbefalt else None,
+        "beskrivelse": f"{svar.dom.undertekst} · gå {svar.dom.gaa_senest}"
+        if svar.dom.gaa_senest else svar.dom.undertekst,
         "avvik": any(a.status != "knirkefritt" for a in svar.avganger) or bool(svar.meldinger),
         "neste_tid": neste.tid if neste else None,
         "neste_status": neste.status if neste else None,
@@ -180,7 +188,8 @@ async def api_ha(request: Request):
         "avganger": [
             {"tid": a.tid, "status": a.status, "forsinkelse_min": a.forsinkelse_min,
              "innstilt": a.innstilt, "spor": a.spor, "linje": a.linje,
-             "forventet": a.forventet_avgang.strftime("%H:%M"), "grunner": a.grunner}
+             "forventet": a.forventet_avgang.strftime("%H:%M"), "grunner": a.grunner,
+             "gaa_senest": a.gaa_senest.strftime("%H:%M")}
             for a in svar.avganger
         ],
         "meldinger": [m.tittel for m in svar.meldinger],

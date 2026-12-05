@@ -3,7 +3,7 @@
   import Ikon from './Ikon.svelte';
   import Avgang from './Avgang.svelte';
   import StrekningsArk from './StrekningsArk.svelte';
-  import { hentNaa, lagretNaa, klokke, hentInnstillinger, velgStrekning } from './api.js';
+  import { hentNaa, lagretNaa, klokke, minutterTil, hentInnstillinger, velgStrekning } from './api.js';
   import { tema } from './tema.svelte.js';
 
   const OPPDATER_HVERT_MS = 30_000;
@@ -15,6 +15,11 @@
   let laster = $state(false);
   let arkApent = $state(false);
   let drag = $state(0);
+  let naaTid = $state(new Date());
+
+  const gangtid = $derived(data?.strekning.gangtid_min ?? 0);
+  const anbefalt = $derived(data?.avganger.find((a) => klokke(a.planlagt_avgang) === data.dom.anbefalt));
+  const gaaOm = $derived(anbefalt ? minutterTil(anbefalt.gaa_senest, naaTid) : null);
 
   async function oppdater() {
     if (laster) return;
@@ -29,10 +34,12 @@
   onMount(() => {
     oppdater();
     const id = setInterval(() => document.visibilityState === 'visible' && oppdater(), OPPDATER_HVERT_MS);
+    const tikk = setInterval(() => (naaTid = new Date()), 15_000);
     const synlig = () => document.visibilityState === 'visible' && oppdater();
     document.addEventListener('visibilitychange', synlig);
     return () => {
       clearInterval(id);
+      clearInterval(tikk);
       document.removeEventListener('visibilitychange', synlig);
     };
   });
@@ -113,12 +120,15 @@
     <div>
       <h1>{data.dom.tittel}</h1>
       <p>{data.dom.undertekst}</p>
+      {#if gangtid && gaaOm !== null && gaaOm <= 60}
+        <span class="nedtelling">{gaaOm <= 0 ? 'Gå nå!' : `Gå ${data.dom.gaa_senest} · om ${gaaOm} min`}</span>
+      {/if}
     </div>
   </section>
 
   <ul class="kort liste">
     {#each data.avganger as a (a.id)}
-      <Avgang {a} />
+      <Avgang {a} {gangtid} naa={naaTid} />
     {/each}
   </ul>
 
@@ -133,7 +143,7 @@
     <h2>Senere</h2>
     <ul class="kort liste">
       {#each data.senere as a (a.id)}
-        <Avgang {a} kompakt />
+        <Avgang {a} kompakt {gangtid} naa={naaTid} />
       {/each}
     </ul>
   {/if}
@@ -251,6 +261,16 @@
     color: var(--fg);
     font-size: 17px;
     font-weight: 500;
+  }
+  .nedtelling {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 3px 10px;
+    border-radius: 99px;
+    background: var(--flate);
+    color: var(--fg);
+    font-size: 14px;
+    font-weight: 600;
   }
   .dom-ikon {
     display: flex;

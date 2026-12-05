@@ -65,3 +65,35 @@ def test_bare_en_min_avgang_igjen_fylles_paa():
 def test_begge_innstilt():
     alle = [til_avgang(leg(t, innstilt=True), 3, MINE) for t in MINE]
     assert lag_dom(alle).status == "innstilt"
+
+
+# ---------- gangtid ----------
+from datetime import datetime  # noqa: E402
+from zoneinfo import ZoneInfo  # noqa: E402
+
+from knirkefritt_app.status import kan_rekkes  # noqa: E402
+
+KL = lambda k: datetime.fromisoformat(f"2026-12-08T{k}:00+01:00").astimezone(ZoneInfo("Europe/Oslo"))  # noqa: E731
+
+
+def test_gaa_senest_er_avgang_minus_gangtid():
+    a = til_avgang(leg("08:38"), 3, MINE, gangtid_min=18)
+    assert a.gaa_senest == KL("08:20")
+
+
+def test_tog_du_ikke_rekker_skjules():
+    alle = [til_avgang(leg(t), 3, MINE, 18) for t in ["08:08", "08:38", "09:08"]]
+    hoved, _ = velg_avganger(kan_rekkes(alle, KL("07:55")))
+    assert [a.tid for a in hoved] == ["08:38", "09:08"]
+
+
+def test_forsinket_tog_kan_rekkes_likevel():
+    # 08:08 er 6 min forsinket: må gå senest 07:56, så kl. 07:55 rekker du den.
+    alle = [til_avgang(leg("08:08", "08:14"), 3, MINE, 18), til_avgang(leg("08:38"), 3, MINE, 18)]
+    assert [a.tid for a in kan_rekkes(alle, KL("07:55"))] == ["08:08", "08:38"]
+
+
+def test_dom_viser_naar_du_maa_gaa():
+    alle = [til_avgang(leg(t, f), 3, MINE, 18) for t, f in [("08:08", "08:14"), ("08:38", None)]]
+    dom = lag_dom(alle, 18)
+    assert (dom.undertekst, dom.gaa_senest) == ("Ta 08:38 · 08:08 har avvik", "08:20")

@@ -1,14 +1,20 @@
 <script>
   import Ikon from './Ikon.svelte';
-  import { klokke } from './api.js';
+  import { klokke, minutterTil } from './api.js';
 
-  let { a, kompakt = false } = $props();
+  let { a, kompakt = false, gangtid = 0, naa = new Date() } = $props();
 
   const IKON = { knirkefritt: 'ok', knirk: 'knirk', innstilt: 'innstilt' };
   const forsinket = $derived(a.forsinkelse_min > 0 && !a.innstilt);
   const tekst = $derived(
     a.grunner.length ? a.grunner.join(' · ') : a.forsinkelse_min > 0 ? `+${a.forsinkelse_min} min` : 'I rute',
   );
+  const omMin = $derived(minutterTil(a.gaa_senest, naa));
+  const gaaTekst = $derived.by(() => {
+    if (!gangtid || a.innstilt) return null;
+    if (omMin <= 0) return 'Gå nå';
+    return omMin <= 60 ? `Gå ${klokke(a.gaa_senest)} · om ${omMin} min` : `Gå ${klokke(a.gaa_senest)}`;
+  });
   const detaljer = $derived(
     [a.spor && `Spor ${a.spor}`, a.linje, `fremme ${klokke(a.forventet_ankomst)}`].filter(Boolean).join(' · '),
   );
@@ -24,7 +30,9 @@
       <span class="ikon"><Ikon navn={IKON[a.status]} str={kompakt ? 16 : 18} /></span>
       <span>{tekst}</span>
       {#if a.min_avgang && !kompakt}<span class="din">Din</span>{/if}
+      {#if kompakt && gaaTekst}<span class="gaa-liten">gå {klokke(a.gaa_senest)}</span>{/if}
     </div>
+    {#if !kompakt && gaaTekst}<div class="gaa" class:snart={omMin <= 5}>{gaaTekst}</div>{/if}
     {#if !kompakt}<div class="detaljer">{detaljer}</div>{/if}
   </div>
 </li>
@@ -110,6 +118,20 @@
     margin-top: 2px;
     color: var(--dempet);
     font-size: 14px;
+  }
+  .gaa {
+    margin-top: 2px;
+    font-size: 15px;
+    font-weight: 550;
+  }
+  .gaa.snart {
+    color: var(--aksent);
+  }
+  .gaa-liten {
+    margin-left: auto;
+    color: var(--dempet);
+    font-size: 14px;
+    font-weight: 400;
   }
   .din {
     margin-left: auto;

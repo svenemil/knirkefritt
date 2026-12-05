@@ -97,6 +97,22 @@
     </section>
   {/each}
 
+  <h2>Gangtid til perrongen</h2>
+  <p class="hjelp">Fra du går til du står på perrongen. Tog du ikke rekker, skjules, og du ser når du må gå.</p>
+  <section class="kort skjema">
+    {#each innst.strekninger as s}
+      <div class="gangtid">
+        <span>Til {s.fra_navn}<small>{navn(s)}</small></span>
+        <div class="teller">
+          <button aria-label="Kortere gangtid til {s.fra_navn}" onclick={() => { s.gangtid_min = Math.max(0, s.gangtid_min - 1); endret(); }}>−</button>
+          <span><b>{s.gangtid_min}</b> min</span>
+          <button aria-label="Lengre gangtid til {s.fra_navn}" onclick={() => { s.gangtid_min = Math.min(120, s.gangtid_min + 1); endret(); }}>+</button>
+        </div>
+      </div>
+    {/each}
+  </section>
+
+  <h2>Mer</h2>
   <section class="kort skjema">
     <h3>Pendlerdager</h3>
     <div class="dager">
@@ -227,6 +243,26 @@
     color: var(--bg);
   }
 
+  .gangtid {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .gangtid + .gangtid {
+    padding-top: 12px;
+    border-top: 1px solid var(--linje);
+  }
+  .gangtid > span {
+    display: flex;
+    flex-direction: column;
+    font-weight: 550;
+  }
+  .gangtid small {
+    color: var(--dempet);
+    font-size: 13px;
+    font-weight: 400;
+  }
   .teller {
     display: flex;
     align-items: center;
@@ -239,6 +275,10 @@
     border-radius: 50%;
     background: none;
     font-size: 20px;
+  }
+  .teller span {
+    min-width: 52px;
+    text-align: center;
   }
   .teller b {
     font-size: 20px;

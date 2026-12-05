@@ -23,6 +23,8 @@ class Strekning(BaseModel):
     fra_navn: str
     til: str = Field(description="NSR-ID for ankomststasjon")
     til_navn: str
+    gangtid_min: int = Field(default=0, ge=0, le=120,
+                             description="Minutter fra du går til du står på perrongen")
 
     @property
     def navn(self) -> str:
@@ -77,8 +79,10 @@ OSLO_S = "NSR:StopPlace:59872"
 
 STANDARD = Innstillinger(
     strekninger=[
-        Strekning(id="brakeroya-oslo", fra=BRAKEROYA, fra_navn="Brakerøya", til=OSLO_S, til_navn="Oslo S"),
-        Strekning(id="oslo-brakeroya", fra=OSLO_S, fra_navn="Oslo S", til=BRAKEROYA, til_navn="Brakerøya"),
+        Strekning(id="brakeroya-oslo", fra=BRAKEROYA, fra_navn="Brakerøya", til=OSLO_S, til_navn="Oslo S",
+                  gangtid_min=18),
+        Strekning(id="oslo-brakeroya", fra=OSLO_S, fra_navn="Oslo S", til=BRAKEROYA, til_navn="Brakerøya",
+                  gangtid_min=12),
     ],
     pendling=Pendling(
         vinduer=[

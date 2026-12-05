@@ -50,6 +50,14 @@ rest:
       - name: Knirkefritt anbefalt avgang
         unique_id: knirkefritt_anbefalt
         value_template: "{{ value_json.anbefalt }}"
+      - name: Knirkefritt gå senest
+        unique_id: knirkefritt_gaa_senest
+        value_template: "{{ value_json.gaa_senest }}"
+        device_class: timestamp
+      - name: Knirkefritt gå om
+        unique_id: knirkefritt_gaa_om
+        value_template: "{{ value_json.gaa_om_min }}"
+        unit_of_measurement: min
       - name: Knirkefritt neste avgang
         unique_id: knirkefritt_neste_tid
         value_template: "{{ value_json.neste_tid }}"
@@ -77,13 +85,16 @@ Slik ser svaret fra `/api/ha` ut:
   "status": "knirkefritt",
   "tittel": "Knirkefritt",
   "anbefalt": "08:38",
-  "beskrivelse": "Ta 08:38 · 08:08 har avvik",
+  "beskrivelse": "Ta 08:38 · 08:08 har avvik · gå 08:20",
+  "gangtid_min": 18,
+  "gaa_senest": "2026-12-08T08:20:00+01:00",
+  "gaa_om_min": 12,
   "avvik": true,
   "neste_tid": "08:08",
   "neste_forsinkelse_min": 6,
   "avganger": [
-    {"tid": "08:08", "status": "knirk", "forsinkelse_min": 6, "spor": "2", "forventet": "08:14", "grunner": ["+6 min"]},
-    {"tid": "08:38", "status": "knirkefritt", "forsinkelse_min": 0, "spor": "2", "forventet": "08:38", "grunner": []}
+    {"tid": "08:08", "status": "knirk", "forsinkelse_min": 6, "spor": "2", "forventet": "08:14", "grunner": ["+6 min"], "gaa_senest": "07:56"},
+    {"tid": "08:38", "status": "knirkefritt", "forsinkelse_min": 0, "spor": "2", "forventet": "08:38", "grunner": [], "gaa_senest": "08:20"}
   ],
   "meldinger": ["Signalfeil ved Lysaker"]
 }
@@ -109,6 +120,33 @@ automation:
           title: "Knirk: {{ states('sensor.knirkefritt_strekning') }}"
           message: "{{ state_attr('sensor.knirkefritt_status', 'beskrivelse') }}"
 ```
+
+## Eksempel: «tid for å gå»
+
+Sett gangtiden til perrongen per strekning under **Innstillinger** i appen (for eksempel 18 min til Brakerøya og 12 min til Oslo S). Da får du dette:
+
+- Tog du ikke rekker å gå til, vises ikke. Unntaket er når toget er forsinket nok til at du likevel rekker det.
+- Appen viser «Gå 08:20 · om 12 min» for hver avgang.
+- `sensor.knirkefritt_ga_senest` er et tidspunkt som du kan bruke direkte som trigger:
+
+```yaml
+automation:
+  - alias: "Tid for å gå til toget"
+    trigger:
+      - platform: time
+        at: sensor.knirkefritt_ga_senest
+        offset: "-00:05:00"          # fem minutter før du må gå
+    condition:
+      - condition: time
+        weekday: [mon, tue, wed, thu, fri]
+    action:
+      - service: notify.mobile_app_telefon
+        data:
+          title: "Gå om 5 min"
+          message: "{{ state_attr('sensor.knirkefritt_status', 'beskrivelse') }}"
+```
+
+Navnet på entiteten lages av sensornavnet, så sjekk under **Innstillinger → Enheter og tjenester → Entiteter** at den heter `sensor.knirkefritt_ga_senest` hos deg.
 
 ## Statusord
 

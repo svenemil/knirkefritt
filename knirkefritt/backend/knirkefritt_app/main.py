@@ -30,7 +30,9 @@ from .innstillinger import (
     les_tilstand,
 )
 from .profil import AktivStrekning, aktiv_strekning, velg_strekning
-from .status import Avgang, Dom, Melding, kan_rekkes, lag_dom, til_avgang, velg_avganger
+from .status import (
+    Avgang, Dom, Melding, kan_rekkes, lag_dom, maa_skynde, rolig_alternativ, til_avgang, velg_avganger,
+)
 
 TZ = ZoneInfo("Europe/Oslo")
 STATIC_DIR = Path(os.environ.get("KNIRKEFRITT_STATIC", Path(__file__).parents[2] / "frontend" / "dist"))
@@ -178,9 +180,18 @@ async def api_ha(request: Request):
 
     neste = svar.avganger[0] if svar.avganger else None
     anbefalt = next((a for a in svar.avganger if a.tid == svar.dom.anbefalt), None)
-    skynd = bool(anbefalt and svar.strekning.gangtid_min and anbefalt.gaa_senest < _hel(svar.oppdatert))
+    gangtid = bool(anbefalt and svar.strekning.gangtid_min)
+    skynd = gangtid and maa_skynde(anbefalt, svar.oppdatert)
+    rolig = rolig_alternativ(anbefalt, svar.avganger + svar.senere, svar.oppdatert) if gangtid else None
+
     beskrivelse = svar.dom.undertekst
-    if anbefalt and svar.strekning.gangtid_min:
+    if rolig:
+        beskrivelse = (
+            f"Skynd deg til {anbefalt.tid} (gå senest {anbefalt.gaa_senest_rask:%H:%M}, "
+            f"fremme {anbefalt.forventet_ankomst:%H:%M}), eller gå rolig til {rolig.tid} "
+            f"(gå {rolig.gaa_senest:%H:%M}, fremme {rolig.forventet_ankomst:%H:%M})"
+        )
+    elif gangtid:
         beskrivelse += (f" · skynd deg, gå senest {anbefalt.gaa_senest_rask:%H:%M}" if skynd
                         else f" · gå {anbefalt.gaa_senest:%H:%M}")
     return {
@@ -195,6 +206,15 @@ async def api_ha(request: Request):
         "gaa_om_min": _min_til(anbefalt.gaa_senest, svar.oppdatert) if anbefalt else None,
         "gaa_senest_rask": anbefalt.gaa_senest_rask.isoformat() if anbefalt else None,
         "skynd_deg": skynd,
+        "fremme": anbefalt.forventet_ankomst.strftime("%H:%M") if anbefalt else None,
+        "rolig_alternativ": {
+            "tid": rolig.tid,
+            "gaa_senest": rolig.gaa_senest.isoformat(),
+            "gaa_om_min": _min_til(rolig.gaa_senest, svar.oppdatert),
+            "fremme": rolig.forventet_ankomst.strftime("%H:%M"),
+            "senere_fremme_min": int((rolig.forventet_ankomst - anbefalt.forventet_ankomst).total_seconds() // 60),
+            "status": rolig.status,
+        } if rolig else None,
         "beskrivelse": beskrivelse,
         "avvik": any(a.status != "knirkefritt" for a in svar.avganger) or bool(svar.meldinger),
         "neste_tid": neste.tid if neste else None,

@@ -135,6 +135,33 @@ Under **Innstillinger** i appen setter du gangtiden til perrongen for hver strek
 
 - Er toget forsinket, regnes tidene ut fra når det faktisk går.
 - `skynd_deg` er `true` når den anbefalte avgangen bare rekkes hvis du skynder deg.
+
+### Skynde seg eller gå rolig?
+
+Når du bare rekker toget hvis du skynder deg, anbefaler ikke appen noe. Den viser begge valgene, så du kan bestemme selv:
+
+```
+Ta 08:08 eller 08:38
+SKYND DEG  08:08              Gå 07:57 · om 4 min · fremme 08:41
+GÅ ROLIG   08:38  +30 min fremme  Gå 08:20 · om 27 min · fremme 09:11
+```
+
+I Home Assistant finner du det samme i `rolig_alternativ`, og `beskrivelse` blir for eksempel:
+
+> Skynd deg til 08:08 (gå senest 07:57, fremme 08:41), eller gå rolig til 08:38 (gå 08:20, fremme 09:11)
+
+```json
+"rolig_alternativ": {
+  "tid": "08:38",
+  "gaa_senest": "2026-12-08T08:20:00+01:00",
+  "gaa_om_min": 27,
+  "fremme": "09:11",
+  "senere_fremme_min": 30,
+  "status": "knirkefritt"
+}
+```
+
+`rolig_alternativ` er `null` når du har god tid, eller når det ikke finnes noe senere tog du rekker i vanlig tempo.
 - `sensor.knirkefritt_ga_senest` er et tidspunkt som du kan bruke direkte som trigger:
 
 ```yaml

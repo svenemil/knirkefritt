@@ -136,6 +136,25 @@ def kan_rekkes(avganger: list[Avgang], naa: datetime) -> list[Avgang]:
     return [a for a in avganger if a.gaa_senest_rask >= naa.replace(second=0, microsecond=0)]
 
 
+def maa_skynde(a: Avgang, naa: datetime) -> bool:
+    """Rekkes avgangen bare hvis du skynder deg?"""
+    hel = naa.replace(second=0, microsecond=0)
+    return a.gaa_senest < hel <= a.gaa_senest_rask
+
+
+def rolig_alternativ(valgt: Avgang, kandidater: list[Avgang], naa: datetime) -> Avgang | None:
+    """Første senere avgang du rekker i vanlig tempo, når `valgt` krever at du skynder deg.
+
+    Gir deg det du trenger for å velge selv: skynde deg nå, eller gå rolig og være fremme senere.
+    """
+    if not maa_skynde(valgt, naa):
+        return None
+    hel = naa.replace(second=0, microsecond=0)
+    return next((a for a in kandidater
+                 if a.planlagt_avgang > valgt.planlagt_avgang and not a.innstilt and a.gaa_senest >= hel),
+                None)
+
+
 def velg_avganger(avganger: list[Avgang], antall: int = 2) -> tuple[list[Avgang], list[Avgang]]:
     """Returnerer (hovedavganger, senere).
 

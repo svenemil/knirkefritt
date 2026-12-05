@@ -3,7 +3,7 @@
   import Ikon from './Ikon.svelte';
   import Avgang from './Avgang.svelte';
   import StrekningsArk from './StrekningsArk.svelte';
-  import { hentNaa, lagretNaa, klokke, gaaStatus, gaaTekst, hentInnstillinger, velgStrekning } from './api.js';
+  import { hentNaa, lagretNaa, klokke, minutterTil, gaaStatus, gaaTekst, hentInnstillinger, velgStrekning } from './api.js';
   import { tema } from './tema.svelte.js';
 
   const OPPDATER_HVERT_MS = 30_000;
@@ -20,6 +20,17 @@
   const gangtid = $derived(data?.strekning.gangtid_min ?? 0);
   const anbefalt = $derived(data?.avganger.find((a) => klokke(a.planlagt_avgang) === data.dom.anbefalt));
   const gaa = $derived(gangtid && anbefalt ? gaaStatus(anbefalt, naaTid) : null);
+
+  // Må du skynde deg? Da vises første tog du rekker i vanlig tempo ved siden av, så du kan velge selv.
+  const rolig = $derived.by(() => {
+    if (gaa?.type !== 'skynd') return null;
+    return [...data.avganger, ...data.senere].find(
+      (a) => a.planlagt_avgang > anbefalt.planlagt_avgang && !a.innstilt && minutterTil(a.gaa_senest, naaTid) > 0,
+    );
+  });
+  const senereFremme = $derived(
+    rolig ? Math.round((new Date(rolig.forventet_ankomst) - new Date(anbefalt.forventet_ankomst)) / 60000) : 0,
+  );
 
   async function oppdater() {
     if (laster) return;
@@ -119,11 +130,33 @@
     <span class="dom-ikon"><Ikon navn={IKON[data.dom.status]} str={30} /></span>
     <div>
       <h1>{data.dom.tittel}</h1>
-      <p>{data.dom.undertekst}</p>
-      {#if gaa && gaa.om <= 60}
-        <span class="nedtelling {gaa.type}">{gaaTekst(gaa)}</span>
+      {#if rolig}
+        <p>Ta {data.dom.anbefalt} eller {klokke(rolig.planlagt_avgang)}</p>
+      {:else}
+        <p>{data.dom.undertekst}</p>
+        {#if gaa && gaa.om <= 60}
+          <span class="nedtelling {gaa.type}">{gaaTekst(gaa)}</span>
+        {/if}
       {/if}
     </div>
+    {#if rolig}
+      <div class="valg" role="group" aria-label="Velg avgang">
+        <div class="alt skynd">
+          <span class="etikett">Skynd deg</span>
+          <b>{data.dom.anbefalt}</b>
+          <span class="linje">Gå {gaa.tid} · om {gaa.om} min · fremme {klokke(anbefalt.forventet_ankomst)}</span>
+        </div>
+        <div class="alt">
+          <span class="etikett">Gå rolig</span>
+          <b>{klokke(rolig.planlagt_avgang)}</b>
+          {#if rolig.status !== 'knirkefritt'}<span class="advarsel">{rolig.grunner.join(' · ')}</span>{/if}
+          <em class="senere">+{senereFremme} min fremme</em>
+          <span class="linje">
+            Gå {klokke(rolig.gaa_senest)} · om {minutterTil(rolig.gaa_senest, naaTid)} min · fremme {klokke(rolig.forventet_ankomst)}
+          </span>
+        </div>
+      </div>
+    {/if}
   </section>
 
   <ul class="kort liste">
@@ -249,6 +282,64 @@
   .dom.innstilt {
     background: var(--bad-bg);
     color: var(--bad);
+  }
+  .dom {
+    flex-wrap: wrap;
+  }
+  .valg {
+    flex-basis: 100%;
+    display: flex;
+    flex-direction: column;
+    border-radius: 14px;
+    background: var(--flate);
+    color: var(--fg);
+    overflow: hidden;
+  }
+  .alt {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 10px;
+    padding: 12px 14px;
+  }
+  .alt + .alt {
+    border-top: 1px solid var(--linje);
+  }
+  .alt b {
+    font-size: 20px;
+    font-weight: 650;
+  }
+  .etikett {
+    min-width: 84px;
+    color: var(--dempet);
+    font-size: 12px;
+    font-weight: 650;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .alt.skynd .etikett {
+    color: var(--warn);
+  }
+  .linje {
+    flex-basis: 100%;
+    margin-top: 2px;
+    color: var(--dempet);
+    font-size: 14px;
+  }
+  .alt.skynd .linje {
+    color: var(--warn);
+    font-weight: 550;
+  }
+  .senere {
+    margin-left: auto;
+    font-size: 14px;
+    font-style: normal;
+    font-weight: 600;
+  }
+  .advarsel {
+    color: var(--warn);
+    font-size: 14px;
+    font-weight: 550;
   }
   .dom h1 {
     margin: 0;

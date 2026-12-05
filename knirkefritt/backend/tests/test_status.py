@@ -106,3 +106,23 @@ def test_dom_viser_naar_du_maa_gaa():
     alle = [til_avgang(leg(t, f), 3, MINE, 18) for t, f in [("08:08", "08:14"), ("08:38", None)]]
     dom = lag_dom(alle, 18)
     assert (dom.undertekst, dom.gaa_senest) == ("Ta 08:38 · 08:08 har avvik", "08:20")
+
+
+def test_rolig_alternativ_naar_du_maa_skynde_deg():
+    from knirkefritt_app.status import maa_skynde, rolig_alternativ
+    alle = [til_avgang(leg(t), 3, MINE, 18, 11) for t in ["08:08", "08:38", "09:08"]]
+    tidlig, rolig_tog = alle[0], alle[1]
+
+    assert not maa_skynde(tidlig, KL("07:45"))           # god tid: ingen valg å ta
+    assert rolig_alternativ(tidlig, alle, KL("07:45")) is None
+
+    assert maa_skynde(tidlig, KL("07:53"))                # må skynde seg til 08:08
+    assert rolig_alternativ(tidlig, alle, KL("07:53")) is rolig_tog
+
+
+def test_rolig_alternativ_hopper_over_innstilte():
+    from knirkefritt_app.status import rolig_alternativ
+    alle = [til_avgang(leg("08:08"), 3, MINE, 18, 11),
+            til_avgang(leg("08:38", innstilt=True), 3, MINE, 18, 11),
+            til_avgang(leg("09:08"), 3, MINE, 18, 11)]
+    assert rolig_alternativ(alle[0], alle, KL("07:53")).tid == "09:08"

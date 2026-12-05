@@ -1,0 +1,199 @@
+# Plan for Knirkefritt
+
+Denne planen bygger videre på [README](../README.md). Den beskriver hvordan Knirkefritt skal se ut på mobil og hvordan den kobles til Home Assistant.
+
+## Forutsetninger
+
+- Home Assistant kjører på **HAOS**, så Knirkefritt leveres som et **HA-tillegg (add-on)**.
+- Det finnes **ingen MQTT-broker ennå**, men den kommer snart. Løsningen fungerer uten, og tar MQTT i bruk av seg selv når Mosquitto er installert.
+- **Fjerntilgang ordnes med Twingate.** Knirkefritt trenger derfor ingen egen innlogging. Den er bare tilgjengelig på hjemmenettet, eller via Twingate.
+
+## Arkitektur
+
+```
+┌──────────────────────── HA-tillegg: Knirkefritt ──────────────────────────┐
+│  innhenting (hvert 1. min i rush, ellers 5)  →  SQLite  →  beregning      │
+│                                                    ↓                      │
+│          FastAPI:  /api/...   +   PWA-filer   +   (MQTT når tilgjengelig) │
+└──────────────┬──────────────────────────┬─────────────────────────┬───────┘
+     ingress (HA-sidemeny)        port 8099 (LAN/Twingate)      HA REST/MQTT
+                                   → PWA på hjemskjerm           → sensorer
+```
+
+| Del | Valg |
+|---|---|
+| Backend | Python + FastAPI, APScheduler, SQLite (SQLModel) |
+| Frontend | SvelteKit (statisk bygg) som PWA, egne CSS-variabler |
+| Kjøring | HA-tillegg (Docker-image), `ingress: true` og `services: [mqtt:want]` |
+
+### To veier inn til appen
+
+1. **Ingress:** Knirkefritt vises i sidemenyen i HA og i HA-appen på mobilen.
+2. **Direkte port (8099):** Dette er adressen som brukes når appen legges på hjemskjermen som PWA, for eksempel `http://homeassistant.local:8099`. Med ingress går det dårlig, fordi adressen der ligger bak HA-innloggingen. Twingate gir tilgang utenfra.
+
+## Mobilgrensesnittet
+
+### «Nå»-skjermen
+
+```
+┌─────────────────────────────┐
+│ Brakerøya → Oslo S  ▾   ◐   │  ← trykk for å bytte strekning · tema
+│ Auto · morgen               │  ← hvorfor denne strekningen vises
+│                             │
+│  ┌───────────────────────┐  │
+│  │ ✅ Knirkefritt        │  │
+│  │ Ta 08:38              │  │
+│  └───────────────────────┘  │
+│                             │
+│  08:08  ⚠️ +6 min           │
+│         Kort togsett (3/6)  │
+│  ─────────────────────────  │
+│  08:38  ✅ I rute           │
+│         Normal kapasitet    │
+│                             │
+│  ℹ️ Signalfeil Lysaker      │
+├─────────────────────────────┤
+│   Nå     Statistikk   Innst.│
+└─────────────────────────────┘
+```
+
+### Velge strekning
+
+Når du trykker på strekningsnavnet, åpnes et ark nederfra:
+
+```
+┌─────────────────────────────┐
+│ Velg strekning              │
+│                             │
+│ ● Auto (følger døgnet)      │
+│ ─────────────────────────── │
+│ ○ Brakerøya → Oslo S        │
+│ ○ Oslo S → Brakerøya        │
+│                       [ ⇅ ] │  ← snu retning med ett trykk
+│ + Legg til strekning        │
+└─────────────────────────────┘
+```
+
+Du kan også sveipe sidelengs på overskriften for å snu retningen.
+
+### Automatisk retning ut fra tid på døgnet
+
+I innstillingene lager du en **pendlerprofil**. Den bestemmer hvilken strekning som vises når:
+
+```yaml
+pendling:
+  - navn: Jobb
+    morgen:
+      strekning: Brakerøya → Oslo S
+      fra: "05:00"
+      til: "11:00"
+      mine_avganger: ["08:08", "08:38"]
+    ettermiddag:
+      strekning: Oslo S → Brakerøya
+      fra: "11:00"
+      til: "23:59"
+      mine_avganger: ["16:12", "16:42"]
+    dager: [man, tir, ons, tor, fre]
+helg: siste_valgte   # i helgen vises strekningen du valgte sist
+```
+
+Slik virker det:
+
+| Tidspunkt | Hva appen viser |
+|---|---|
+| Tirsdag 07:50 | Brakerøya → Oslo S, «Auto · morgen» |
+| Tirsdag 15:30 | Oslo S → Brakerøya, «Auto · ettermiddag» |
+| Tirsdag 15:30, etter at du har valgt motsatt retning selv | Brakerøya → Oslo S, «Manuelt · tilbake til auto 23:59». Et manuelt valg varer til neste tidsvindu starter. |
+| Lørdag 12:00 | Strekningen du valgte sist |
+
+Logikken ligger i backend (`GET /api/aktiv-strekning`). Dermed velger PWA-en og Home Assistant alltid samme strekning.
+
+### Tema
+
+- Du kan velge mellom **Auto** (følger telefonen), **Lys** og **Mørk**. Valget lagres på enheten.
+- Alle farger er CSS-variabler (`--bg`, `--fg`, `--ok`, `--warn`, `--bad`), og mørkt tema bruker bare andre verdier for de samme variablene.
+- `theme-color` oppdateres, så statuslinjen på telefonen får samme farge som appen.
+
+### Øvrige prinsipper
+
+- Status vises alltid med både **farge og ikon**: ✅ knirkefritt, ⚠️ knirk, ❌ innstilt.
+- Trekk ned for å oppdatere. Uten nett vises siste kjente status, med teksten «oppdatert 08:02».
+- Store trykkflater (minst 44 px). Navigasjonen ligger nederst, innen rekkevidde for tommelen.
+
+## Home Assistant
+
+### Nå: REST-sensorer
+
+Tillegget har et API som HA kan lese. Eksempel på oppsett i `configuration.yaml`:
+
+```yaml
+rest:
+  - resource: http://localhost:8099/api/ha
+    scan_interval: 60
+    sensor:
+      - name: Knirkefritt status
+        value_template: "{{ value_json.status }}"          # knirkefritt / knirk / innstilt
+      - name: Knirkefritt anbefalt avgang
+        value_template: "{{ value_json.anbefalt }}"
+      - name: Knirkefritt aktiv strekning
+        value_template: "{{ value_json.strekning }}"
+      - name: Knirkefritt forsinkelse neste
+        value_template: "{{ value_json.avganger[0].forsinkelse_min }}"
+        unit_of_measurement: min
+    binary_sensor:
+      - name: Knirkefritt avvik
+        value_template: "{{ value_json.avvik }}"
+```
+
+Sensorene følger **den aktive strekningen**. Om morgenen gjelder de Brakerøya → Oslo S, om ettermiddagen Oslo S → Brakerøya.
+
+### Snart: MQTT Discovery av seg selv
+
+Tillegget er satt opp med `services: [mqtt:want]`. Når Mosquitto er installert, får tillegget tilgang fra Supervisor, og HA oppretter enhetene selv. Da kan REST-blokken fjernes.
+
+### Varsler via HA-appen
+
+```yaml
+automation:
+  - alias: "Knirk-varsel"
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.knirkefritt_avvik
+        to: "on"
+    condition:
+      - condition: time
+        after: "07:30:00"
+        before: "17:00:00"
+        weekday: [mon, tue, wed, thu, fri]
+    action:
+      - service: notify.mobile_app_telefon
+        data:
+          title: "Knirk: {{ states('sensor.knirkefritt_aktiv_strekning') }}"
+          message: "Ta {{ states('sensor.knirkefritt_anbefalt_avgang') }}."
+```
+
+En ferdig **blueprint** følger med i v0.5.
+
+## Veikart
+
+| Versjon | Data | Grensesnitt | HA |
+|---|---|---|---|
+| **v0.1** ✅ | Entur: de neste to avgangene, begge retninger | «Nå»-skjermen, strekningsvelger, pendlerprofil, tema, PWA | HA-tillegg med ingress og port 8099, REST-endepunkt |
+| **v0.2** | Lagrer observasjoner og regner ut punktlighet | Statistikkskjermen | Punktlighet i `/api/ha` |
+| **v0.3** | Entur SX-avvik og Bane NOR | Avviksmeldinger med årsak | MQTT Discovery når broker finnes |
+| **v0.4** | Togsett og belegg | Kapasitetsindikator | Attributter for togsett og belegg |
+| **v0.5** | Flere strekninger | Legge til og redigere strekninger i appen | Blueprint for varsler, eventuelt HACS-integrasjon |
+
+## v0.1: ferdig
+
+- Strukturen er `repository.yaml` og `knirkefritt/` med `backend/` og `frontend/` inni. Alt ligger i tilleggsmappen fordi HA bygger Docker-imaget med den mappen som utgangspunkt.
+- NSR-ID-er: Brakerøya stasjon `NSR:StopPlace:58830`, Oslo S `NSR:StopPlace:59872`. Toget er R13 fra spor 2.
+- API: `/api/naa`, `/api/aktiv-strekning` (GET/POST), `/api/innstillinger` (GET/PUT), `/api/ha`.
+- PWA: «Nå»-skjermen, arket for å velge strekning (også ved sveip), pendlerprofil, tema (auto/lys/mørk) og offline med siste kjente status.
+- I v0.1 hentes data når appen eller HA spør, og svaret mellomlagres i 30 sekunder. Fast innhenting kommer i v0.2, sammen med lagring.
+
+## Neste: v0.2
+
+1. Planlagt innhenting hvert minutt i rushtiden, og lagring av hver observasjon i SQLite.
+2. Beregne punktlighet per avgang og ukedag.
+3. Statistikkskjermen.

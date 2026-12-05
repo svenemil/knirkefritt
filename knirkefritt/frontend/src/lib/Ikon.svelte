@@ -1,0 +1,35 @@
+<script>
+  /** Enkle strek-ikoner, 24×24. */
+  let { navn, str = 20 } = $props();
+
+  const stier = {
+    ok: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.6 2.5L16 9.5"/>',
+    knirk: '<path d="M12 4 21 19.5H3Z"/><path d="M12 10v4"/><path d="M12 17h.01"/>',
+    innstilt: '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>',
+    ned: '<path d="m7 10 5 5 5-5"/>',
+    snu: '<path d="M8 4v16M4 8l4-4 4 4"/><path d="M16 20V4M20 16l-4 4-4-4"/>',
+    sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    mane: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/>',
+    auto: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/>',
+    naa: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    stat: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    innst: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
+    hake: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    sky: '<path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8Z"/><path d="m3 3 18 18"/>',
+  };
+</script>
+
+<svg
+  width={str}
+  height={str}
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.9"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+>
+  {@html stier[navn]}
+</svg>

@@ -1,0 +1,11 @@
+# Endringslogg
+
+## 0.1.0
+
+- Gangtid til perrongen per strekning, i vanlig tempo og når du skynder deg. Appen viser «Gå 08:20 · om 12 min» eller «Skynd deg · gå 08:27». Tog du ikke rekker, skjules.
+- Når du må skynde deg, vises begge valgene side om side: skynd deg til første tog, eller gå rolig til neste, med når du er fremme.
+
+- Første versjon: de neste avgangene med status (knirkefritt, knirk eller innstilt) fra Entur.
+- Mobilvennlig webapp (PWA) med lyst og mørkt tema.
+- Strekningsvelger og pendlerprofil som bytter retning ut fra tid på døgnet.
+- `/api/ha` for REST-sensorer i Home Assistant.

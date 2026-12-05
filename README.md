@@ -58,20 +58,42 @@ utdata (form avklares)
    └─ JSON-API for andre integrasjoner
 ```
 
-## Konfigurasjon
+## Kom i gang
 
-```yaml
-strekninger:
-  - navn: Brakerøya-Oslo
-    fra: "NSR:StopPlace:<id for Brakerøya>"
-    til: "NSR:StopPlace:<id for Oslo S>"
-    mine_avganger: ["08:08", "08:38"]
-    terskel_forsinkelse_min: 3
+Knirkefritt kjører som et **tillegg i Home Assistant**. Slik installerer og bruker du det: [knirkefritt/DOCS.md](knirkefritt/DOCS.md).
+
+Stasjonene er Brakerøya stasjon `NSR:StopPlace:58830` og Oslo S `NSR:StopPlace:59872`. Strekninger og pendlerprofil endrer du i appen.
+
+### Utvikling
+
+```bash
+# Backend (API på http://localhost:8099)
+cd knirkefritt/backend
+pip install -r requirements-dev.txt
+KNIRKEFRITT_DATA=./data python -m knirkefritt_app
+pytest
+
+# Frontend (http://localhost:5173, sender /api videre til backend)
+cd knirkefritt/frontend
+npm install
+npm run dev
+```
+
+Mappestruktur:
+
+```
+repository.yaml          gjør repoet til en tilleggskilde for Home Assistant
+knirkefritt/             tillegget (HA bygger herfra)
+  config.yaml            tilleggsoppsett: ingress, port 8099, valg
+  Dockerfile             bygger webappen og pakker den med backend
+  backend/               Python, FastAPI
+  frontend/              Svelte, Vite, PWA
+docs/PLAN.md             plan og veikart
 ```
 
 ## Veikart
 
-1. **v0.1** Hent sanntid fra Entur og vis de neste to avgangene med status
+1. **v0.1** ✅ Hent sanntid fra Entur og vis de neste to avgangene med status, i en mobilapp og et HA-tillegg
 2. **v0.2** Lagre alle observasjoner og regn ut punktlighet per avgang
 3. **v0.3** Legg til avviksmeldinger fra Entur SX og Bane NOR
 4. **v0.4** Togsett og belegg

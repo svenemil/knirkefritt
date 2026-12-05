@@ -1,0 +1,77 @@
+<script>
+  import Ikon from './lib/Ikon.svelte';
+  import Naa from './lib/Naa.svelte';
+  import Statistikk from './lib/Statistikk.svelte';
+  import Innstillinger from './lib/Innstillinger.svelte';
+  import { tema } from './lib/tema.svelte.js';
+
+  const FANER = [
+    { id: 'naa', navn: 'Nå', ikon: 'naa' },
+    { id: 'stat', navn: 'Statistikk', ikon: 'stat' },
+    { id: 'innst', navn: 'Innstillinger', ikon: 'innst' },
+  ];
+
+  let fane = $state('naa');
+
+  $effect(() => tema.bruk());
+</script>
+
+<main>
+  {#if fane === 'naa'}
+    <Naa />
+  {:else if fane === 'stat'}
+    <Statistikk />
+  {:else}
+    <Innstillinger />
+  {/if}
+</main>
+
+<nav aria-label="Hovedmeny">
+  {#each FANER as f}
+    <button class:aktiv={fane === f.id} aria-current={fane === f.id ? 'page' : undefined} onclick={() => (fane = f.id)}>
+      <Ikon navn={f.ikon} str={22} />
+      <span>{f.navn}</span>
+    </button>
+  {/each}
+</nav>
+
+<style>
+  main {
+    max-width: 520px;
+    margin: 0 auto;
+    padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 96px);
+  }
+
+  nav {
+    position: fixed;
+    inset: auto 0 0 0;
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    padding: 6px 12px calc(env(safe-area-inset-bottom) + 6px);
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid var(--linje);
+  }
+
+  nav button {
+    flex: 0 1 140px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-height: 52px;
+    padding: 6px 0;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: var(--dempet);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  nav button.aktiv {
+    color: var(--fg);
+  }
+</style>

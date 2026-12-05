@@ -178,17 +178,22 @@ En ferdig **blueprint** følger med i v0.5.
 
 | Versjon | Data | Grensesnitt | HA |
 |---|---|---|---|
-| **v0.1** | Entur: de neste to avgangene, begge retninger | «Nå»-skjermen, strekningsvelger, pendlerprofil, tema, PWA | HA-tillegg med ingress og port 8099, REST-endepunkt |
+| **v0.1** ✅ | Entur: de neste to avgangene, begge retninger | «Nå»-skjermen, strekningsvelger, pendlerprofil, tema, PWA | HA-tillegg med ingress og port 8099, REST-endepunkt |
 | **v0.2** | Lagrer observasjoner og regner ut punktlighet | Statistikkskjermen | Punktlighet i `/api/ha` |
 | **v0.3** | Entur SX-avvik og Bane NOR | Avviksmeldinger med årsak | MQTT Discovery når broker finnes |
 | **v0.4** | Togsett og belegg | Kapasitetsindikator | Attributter for togsett og belegg |
 | **v0.5** | Flere strekninger | Legge til og redigere strekninger i appen | Blueprint for varsler, eventuelt HACS-integrasjon |
 
-## Første steg (v0.1)
+## v0.1: ferdig
 
-1. Prosjektstruktur: `backend/`, `frontend/`, `knirkefritt/` (tillegget: `config.yaml`, `Dockerfile`), `repository.yaml`, slik at repoet kan legges til som tilleggskilde i HA.
-2. Slå opp NSR-ID-ene for Brakerøya og Oslo S i Enturs stoppestedsregister.
-3. Lag Entur-klienten og `GET /api/naa?strekning=…`.
-4. Lag pendlerprofilen og `GET /api/aktiv-strekning`.
-5. Lag `GET /api/ha`, en flat JSON tilpasset REST-sensorer.
-6. Lag PWA-en: «Nå»-skjermen, arket for å velge strekning og temabryteren.
+- Strukturen er `repository.yaml` og `knirkefritt/` med `backend/` og `frontend/` inni. Alt ligger i tilleggsmappen fordi HA bygger Docker-imaget med den mappen som utgangspunkt.
+- NSR-ID-er: Brakerøya stasjon `NSR:StopPlace:58830`, Oslo S `NSR:StopPlace:59872`. Toget er R13 fra spor 2.
+- API: `/api/naa`, `/api/aktiv-strekning` (GET/POST), `/api/innstillinger` (GET/PUT), `/api/ha`.
+- PWA: «Nå»-skjermen, arket for å velge strekning (også ved sveip), pendlerprofil, tema (auto/lys/mørk) og offline med siste kjente status.
+- I v0.1 hentes data når appen eller HA spør, og svaret mellomlagres i 30 sekunder. Fast innhenting kommer i v0.2, sammen med lagring.
+
+## Neste: v0.2
+
+1. Planlagt innhenting hvert minutt i rushtiden, og lagring av hver observasjon i SQLite.
+2. Beregne punktlighet per avgang og ukedag.
+3. Statistikkskjermen.

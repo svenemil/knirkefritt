@@ -1,0 +1,90 @@
+/* Farger som variabler: mørkt tema er bare et annet sett verdier. */
+:root,
+[data-tema='lys'] {
+  --bg: #f6f6f4;
+  --flate: #ffffff;
+  --flate-2: #efefec;
+  --fg: #16181d;
+  --dempet: #6b7079;
+  --linje: #e4e4df;
+  --aksent: #2a5bd7;
+  --ok: #1d7f47;
+  --ok-bg: #e5f4ea;
+  --warn: #a35f00;
+  --warn-bg: #fdf1d9;
+  --bad: #c22f2f;
+  --bad-bg: #fbe6e6;
+  --skygge: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px rgb(0 0 0 / 0.04);
+  --slor: rgb(20 22 28 / 0.35);
+  color-scheme: light;
+}
+
+[data-tema='mork'] {
+  --bg: #0f1115;
+  --flate: #181b21;
+  --flate-2: #21252d;
+  --fg: #eef0f3;
+  --dempet: #9198a4;
+  --linje: #272b33;
+  --aksent: #7aa2ff;
+  --ok: #52c58d;
+  --ok-bg: #13261d;
+  --warn: #f2b552;
+  --warn-bg: #2a2113;
+  --bad: #f27474;
+  --bad-bg: #2c1618;
+  --skygge: none;
+  --slor: rgb(0 0 0 / 0.55);
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-feature-settings: 'tnum';
+  transition: background-color 0.2s ease;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--aksent);
+  outline-offset: 2px;
+}
+
+.skjult {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

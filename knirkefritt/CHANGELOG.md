@@ -9,7 +9,7 @@
   - **Blå kant:** toget du er på vei til, til det har gått
   - **Nedtonet:** innstilte tog, med årsak
 - «Knirkefritt» betyr nå at morgenen din går uten knirk. Litt forsinkelse på toget vises med ⚠ i listen, men endrer ikke hvilket tog som er grønt.
-- «Mine avganger» styrer ikke lenger rekkefølgen, men merkes med «din avgang».
+- «Mine avganger» styrer ikke lenger rekkefølgen på Nå-siden. Innstillingen beholdes og skal brukes i statistikken.
 - Home Assistant:
   - `status` gjelder nå morgenen din: `knirkefritt`, `knirk` (bare skynd deg) eller `innstilt`.
   - `rolig_alternativ` er erstattet av `skynd_alternativ`.

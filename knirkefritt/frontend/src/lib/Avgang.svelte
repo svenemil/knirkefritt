@@ -13,7 +13,7 @@
   );
   const gaa = $derived(gangtid && !a.innstilt ? gaaStatus(a, naa) : null);
   const detaljer = $derived(
-    [a.spor && `Spor ${a.spor}`, a.linje, !a.innstilt && `fremme ${klokke(a.forventet_ankomst)}`, a.min_avgang && 'din avgang']
+    [a.spor && `Spor ${a.spor}`, a.linje, !a.innstilt && `fremme ${klokke(a.forventet_ankomst)}`]
       .filter(Boolean)
       .join(' · '),
   );

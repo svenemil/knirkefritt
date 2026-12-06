@@ -1,7 +1,8 @@
 <script>
   import { onMount } from 'svelte';
   import Ikon from './Ikon.svelte';
-  import { hentInnstillinger, lagreInnstillinger } from './api.js';
+  import Gangtid from './Gangtid.svelte';
+  import { grupperPar, hentInnstillinger, lagreInnstillinger, parNavn, slettStrekning } from './api.js';
   import { tema, TEMAER } from './tema.svelte.js';
 
   const DAGER = ['Man', 'Tir', 'Ons', 'Tor', 'Fre', 'Lør', 'Søn'];
@@ -37,6 +38,32 @@
 
   function endret() {
     lagret = false;
+  }
+
+  let sletter = $state(false);
+  let slettFeil = $state({});
+
+  function veksleFavoritt(p) {
+    const ny = !p.favoritt;
+    const ids = new Set(p.strekninger.map((s) => s.id));
+    for (const s of innst.strekninger) if (ids.has(s.id)) s.favoritt = ny;
+    endret();
+  }
+
+  async function slett(p) {
+    const tittel = p.strekninger.length > 1 ? parNavn(p.strekninger[0]) : navn(p.strekninger[0]);
+    if (!confirm(`Slette ${tittel}?`)) return;
+    sletter = true;
+    slettFeil = {};
+    try {
+      // Begge retninger slettes. Andre ulagrede endringer beholdes.
+      const svar = await slettStrekning(p.strekninger[0].id);
+      innst.strekninger = innst.strekninger.filter((s) => svar.strekninger.some((x) => x.id === s.id));
+    } catch (e) {
+      slettFeil = { [p.par]: e.message };
+    } finally {
+      sletter = false;
+    }
   }
 
   async function lagre() {
@@ -97,31 +124,23 @@
     </section>
   {/each}
 
-  <h2>Gangtid til perrongen</h2>
-  <p class="hjelp">Fra du går til du står på perrongen. Appen sier når du må gå, og når du må skynde deg. Tog du ikke rekker selv om du skynder deg, skjules.</p>
-  <section class="kort skjema">
-    {#each innst.strekninger as s}
-      <div class="gangtid">
-        <span>Til {s.fra_navn}<small>{navn(s)}</small></span>
-        <div class="tempo">
-          <span>Vanlig</span>
-          <div class="teller">
-            <button aria-label="Kortere vanlig gangtid til {s.fra_navn}" onclick={() => { s.gangtid_min = Math.max(0, s.gangtid_min - 1); s.gangtid_rask_min = Math.min(s.gangtid_rask_min ?? s.gangtid_min, s.gangtid_min); endret(); }}>−</button>
-            <span><b>{s.gangtid_min}</b> min</span>
-            <button aria-label="Lengre vanlig gangtid til {s.fra_navn}" onclick={() => { s.gangtid_min = Math.min(120, s.gangtid_min + 1); endret(); }}>+</button>
-          </div>
-        </div>
-        <div class="tempo">
-          <span>Skynder meg</span>
-          <div class="teller">
-            <button aria-label="Kortere gangtid til {s.fra_navn} når du skynder deg" onclick={() => { s.gangtid_rask_min = Math.max(0, (s.gangtid_rask_min ?? s.gangtid_min) - 1); endret(); }}>−</button>
-            <span><b>{s.gangtid_rask_min ?? s.gangtid_min}</b> min</span>
-            <button aria-label="Lengre gangtid til {s.fra_navn} når du skynder deg" onclick={() => { s.gangtid_rask_min = Math.min(s.gangtid_min, (s.gangtid_rask_min ?? s.gangtid_min) + 1); endret(); }}>+</button>
-          </div>
-        </div>
+  <h2>Strekninger</h2>
+  <p class="hjelp">Gangtid er fra du går til du står på perrongen. Appen sier når du må gå, og når du må skynde deg. Nye strekninger legger du til fra strekningsvelgeren på Nå-siden.</p>
+  {#each grupperPar(innst.strekninger) as p (p.par)}
+    <section class="kort skjema">
+      <div class="par-topp">
+        <h3>{p.strekninger.length > 1 ? parNavn(p.strekninger[0]) : navn(p.strekninger[0])}</h3>
+        <button class="stjerne" class:paa={p.favoritt} aria-pressed={p.favoritt} aria-label="Favoritt" onclick={() => veksleFavoritt(p)}>
+          <Ikon navn={p.favoritt ? 'stjerne_fylt' : 'stjerne'} str={22} />
+        </button>
       </div>
-    {/each}
-  </section>
+      {#each p.strekninger as s (s.id)}
+        <Gangtid stasjon={s.fra_navn} bind:vanlig={s.gangtid_min} bind:rask={s.gangtid_rask_min} {endret} />
+      {/each}
+      <button class="slett" onclick={() => slett(p)} disabled={sletter}>Slett strekning</button>
+      {#if slettFeil[p.par]}<p class="feil liten">{slettFeil[p.par]}</p>{/if}
+    </section>
+  {/each}
 
   <h2>Mer</h2>
   <section class="kort skjema">
@@ -149,7 +168,7 @@
 
 {#if feil}<p class="feil">{feil}</p>{/if}
 
-<p class="om">Knirkefritt v0.1 · Data fra Entur</p>
+<p class="om">Knirkefritt v0.2 · Data fra Entur</p>
 
 <style>
   h1 {
@@ -254,35 +273,41 @@
     color: var(--bg);
   }
 
-  .gangtid {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .tempo {
+  .par-topp {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 8px;
+  }
+  .par-topp h3 {
+    margin: 0;
+  }
+  .stjerne {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    margin: -10px -10px -10px 0;
+    border: 0;
+    background: none;
     color: var(--dempet);
+  }
+  .stjerne.paa {
+    color: #e0a100;
+  }
+  .slett {
+    align-self: flex-start;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--bad);
     font-size: 15px;
   }
-  .tempo .teller span {
-    color: var(--fg);
-  }
-  .gangtid + .gangtid {
-    padding-top: 12px;
-    border-top: 1px solid var(--linje);
-  }
-  .gangtid > span {
-    display: flex;
-    flex-direction: column;
-    font-weight: 550;
-  }
-  .gangtid small {
-    color: var(--dempet);
-    font-size: 13px;
-    font-weight: 400;
+  .feil.liten {
+    margin: -8px 0 0;
+    font-size: 14px;
   }
   .teller {
     display: flex;

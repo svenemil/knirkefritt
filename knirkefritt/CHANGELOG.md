@@ -1,5 +1,14 @@
 # Endringslogg
 
+## 0.2.0
+
+- **Legg til strekninger.** Trykk på strekningsnavnet og velg «Legg til strekning». Søk opp to jernbanestasjoner, så sjekker appen at det går direkte tog, og viser linjer, hvor ofte de går og reisetiden. Motsatt retning legges til samtidig, med egen gangtid.
+- **Favoritter.** Strekningsvelgeren viser favorittene dine med status og neste anbefalte avgang. Trykk på ★ for å legge til eller fjerne en favoritt. Andre strekninger ligger sammenfoldet under «Andre».
+- Hovedvisningen viser fortsatt bare én strekning om gangen.
+- Appen husker hvilken retning du brukte sist for hver strekning.
+- Under **Innstillinger → Strekninger** endrer du gangtid, favoritt og sletter strekninger. Strekninger som brukes i pendlerprofilen kan ikke slettes.
+- Reiser med bytte støttes ikke ennå.
+
 ## 0.1.3
 
 - Raden «På vei?» er fjernet fra statuskortet. Toget du er på vei til vises fortsatt i listen under («Toget går om 8 min»), med forsinkelse eller innstilling, til det har gått.

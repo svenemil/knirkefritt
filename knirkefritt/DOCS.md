@@ -18,6 +18,16 @@ Knirkefritt svarer på spørsmålet **«Går toget mitt som det skal i dag?»** 
 
 Strekninger og pendlerprofil endrer du i appen, under **Innstillinger**.
 
+## Strekninger og favoritter
+
+Trykk på strekningsnavnet øverst på Nå-siden for å bytte strekning.
+
+- **Favoritter** vises øverst, med status og neste avgang. Trykk ★ for å legge til eller fjerne en favoritt.
+- **Andre** strekninger ligger sammenfoldet under favorittene.
+- **Legg til strekning:** Søk opp fra- og til-stasjon. Appen sjekker at det går direkte tog, for eksempel «Direkte tog: L1, R12, R13 · hvert 10. min · ca. 4 min». Sett gangtid til hver stasjon. Motsatt retning legges til samtidig hvis du ikke slår det av.
+
+Bare direkte tog støttes foreløpig. Strekninger som brukes i pendlerprofilen må byttes ut der før du kan slette dem.
+
 ## Bruk på mobilen
 
 Appen finnes på to adresser:
@@ -72,7 +82,7 @@ rest:
         device_class: problem
 ```
 
-Sensorene viser alltid **den aktive strekningen**, altså den samme som appen viser. Om morgenen gjelder de Brakerøya → Oslo S, om ettermiddagen Oslo S → Brakerøya.
+Sensorene viser alltid **den aktive strekningen**, altså den samme som appen viser, også når du har valgt en annen strekning manuelt. Om morgenen gjelder de Brakerøya → Oslo S, om ettermiddagen Oslo S → Brakerøya.
 
 > Får du ikke kontakt med `localhost:8099`, kan du bruke vertsnavnet til tillegget i stedet. Det står på tilleggets infoside, for eksempel `http://a1b2c3d4-knirkefritt:8099/api/ha`.
 

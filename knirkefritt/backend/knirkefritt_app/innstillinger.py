@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import unicodedata
 from datetime import datetime, time
 from pathlib import Path
 
@@ -27,6 +29,12 @@ class Strekning(BaseModel):
                              description="Minutter fra du går til du står på perrongen, i vanlig tempo")
     gangtid_rask_min: int | None = Field(default=None, ge=0, le=120,
                                          description="Minutter når du skynder deg (standard: som vanlig)")
+    favoritt: bool | None = Field(default=None, description="Vises øverst i strekningsvelgeren")
+
+    @property
+    def par(self) -> str:
+        """Lik for en strekning og motsatt retning, f.eks. «NSR:StopPlace:1|NSR:StopPlace:2»."""
+        return "|".join(sorted((self.fra, self.til)))
 
     @model_validator(mode="after")
     def _rask_er_ikke_tregere(self) -> "Strekning":
@@ -78,8 +86,103 @@ class Innstillinger(BaseModel):
                 raise ValueError(f"Ukjent strekning «{v.strekning}» i vinduet «{v.navn}»")
         return self
 
+    @model_validator(mode="after")
+    def _favoritter(self) -> "Innstillinger":
+        """En strekning og motsatt retning er favoritt sammen.
+
+        Eldre innstillinger uten favorittfelt: strekninger som pendlerprofilen bruker, blir favoritter.
+        """
+        i_pendling = {self.strekning(v.strekning).par for v in self.pendling.vinduer}
+        for par in {s.par for s in self.strekninger}:
+            gruppe = [s for s in self.strekninger if s.par == par]
+            satt = [s.favoritt for s in gruppe if s.favoritt is not None]
+            fav = any(satt) if satt else par in i_pendling
+            for s in gruppe:
+                s.favoritt = fav
+        return self
+
     def strekning(self, strekning_id: str) -> Strekning | None:
         return next((s for s in self.strekninger if s.id == strekning_id), None)
+
+    def finn(self, fra: str, til: str) -> Strekning | None:
+        return next((s for s in self.strekninger if s.fra == fra and s.til == til), None)
+
+
+def kort_navn(navn: str) -> str:
+    """«Asker stasjon» → «Asker»."""
+    return re.sub(r"\s+stasjon$", "", navn.strip(), flags=re.IGNORECASE)
+
+
+def _slug(tekst: str) -> str:
+    tekst = tekst.lower().replace("æ", "ae").replace("ø", "o").replace("å", "a")
+    tekst = unicodedata.normalize("NFKD", tekst).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", tekst).strip("-") or "strekning"
+
+
+def ny_id(innst: Innstillinger, fra_navn: str, til_navn: str) -> str:
+    grunn = f"{_slug(fra_navn)}-{_slug(til_navn)}"
+    brukt = {s.id for s in innst.strekninger}
+    kandidat, n = grunn, 2
+    while kandidat in brukt:
+        kandidat, n = f"{grunn}-{n}", n + 1
+    return kandidat
+
+
+class Stasjon(BaseModel):
+    id: str
+    navn: str
+    gangtid_min: int = Field(default=0, ge=0, le=120)
+    gangtid_rask_min: int | None = Field(default=None, ge=0, le=120)
+
+
+class NyStrekning(BaseModel):
+    fra: Stasjon
+    til: Stasjon
+    begge_retninger: bool = True
+    favoritt: bool = True
+
+
+def legg_til(innst: Innstillinger, ny: NyStrekning) -> tuple[Innstillinger, str]:
+    """Legger til strekningen (og motsatt retning). Returnerer innstillingene og id-en for fra → til."""
+    if ny.fra.id == ny.til.id:
+        raise ValueError("Fra og til må være to forskjellige stasjoner")
+    fra_navn, til_navn = kort_navn(ny.fra.navn), kort_navn(ny.til.navn)
+    if innst.finn(ny.fra.id, ny.til.id) and (not ny.begge_retninger or innst.finn(ny.til.id, ny.fra.id)):
+        raise ValueError(f"{fra_navn} → {til_navn} finnes allerede")
+
+    kopi = innst.model_copy(deep=True)
+    par = "|".join(sorted((ny.fra.id, ny.til.id)))
+    retninger = [(ny.fra, ny.til, fra_navn, til_navn)]
+    if ny.begge_retninger:
+        retninger.append((ny.til, ny.fra, til_navn, fra_navn))
+    for a, b, a_navn, b_navn in retninger:
+        if kopi.finn(a.id, b.id):
+            continue
+        s = Strekning(id=ny_id(kopi, a_navn, b_navn), fra=a.id, fra_navn=a_navn, til=b.id, til_navn=b_navn,
+                      gangtid_min=a.gangtid_min, gangtid_rask_min=a.gangtid_rask_min, favoritt=ny.favoritt)
+        kopi.strekninger.append(s)
+    # Favoritt gjelder hele paret, også en retning som fantes fra før
+    for s in kopi.strekninger:
+        if s.par == par:
+            s.favoritt = ny.favoritt
+    hoved = kopi.finn(ny.fra.id, ny.til.id)
+    return Innstillinger.model_validate(kopi.model_dump()), hoved.id
+
+
+def slett(innst: Innstillinger, strekning_id: str, begge_retninger: bool = True) -> Innstillinger:
+    s = innst.strekning(strekning_id)
+    if not s:
+        raise KeyError(strekning_id)
+    borte = {x.id for x in innst.strekninger if x.id == s.id or (begge_retninger and x.par == s.par)}
+    brukt = [v.navn for v in innst.pendling.vinduer if v.strekning in borte]
+    if brukt:
+        raise ValueError(f"{s.fra_navn} ⇄ {s.til_navn} brukes i pendlerprofilen ({', '.join(brukt)}). "
+                         "Bytt strekning der først.")
+    if len(borte) == len(innst.strekninger):
+        raise ValueError("Du må ha minst én strekning")
+    kopi = innst.model_copy(deep=True)
+    kopi.strekninger = [x for x in kopi.strekninger if x.id not in borte]
+    return Innstillinger.model_validate(kopi.model_dump())
 
 
 BRAKEROYA = "NSR:StopPlace:58830"
@@ -110,6 +213,7 @@ class Overstyring(BaseModel):
 class Tilstand(BaseModel):
     overstyring: Overstyring | None = None
     siste_valgte: str | None = None
+    sist_brukt: dict[str, str] = Field(default={}, description="Sist brukte retning per par")
 
 
 def _les(fil: Path):

@@ -33,8 +33,7 @@ from .innstillinger import (
 )
 from .profil import AktivStrekning, aktiv_strekning, velg_strekning
 from .status import (
-    Avgang, Dom, Melding, ikke_gaatt, lag_dom, maa_skynde, paa_vei, rolig_alternativ, til_avgang,
-    velg_avganger,
+    Avgang, Dom, Melding, del_opp, lag_dom, paa_vei, skynd_deg, til_avgang,
 )
 
 TZ = ZoneInfo("Europe/Oslo")
@@ -98,8 +97,8 @@ async def _beregn(entur: EnturKlient, innst: Innstillinger, s: Strekning, tid: d
     legs = await entur.direkte_reiser(s.fra, s.til)
     alle = [til_avgang(leg, innst.terskel_forsinkelse_min, mine,
                        s.gangtid_min, s.gangtid_rask_min) for leg in legs]
-    hoved, senere = velg_avganger(ikke_gaatt(alle, tid))
-    return hoved, senere, lag_dom(hoved, s.gangtid_min, tid, senere)
+    hoved, senere = del_opp(alle, tid)
+    return hoved, senere, lag_dom(alle, tid)
 
 
 async def _hent_naa(request: Request, strekning_id: str | None) -> NaaSvar:
@@ -251,23 +250,20 @@ async def api_ha(request: Request):
     except HTTPException as e:
         return JSONResponse(status_code=e.status_code, content={"status": "ukjent", "feil": e.detail})
 
+    liste = svar.avganger + svar.senere
     neste = svar.avganger[0] if svar.avganger else None
-    anbefalt = next((a for a in svar.avganger + svar.senere if a.tid == svar.dom.anbefalt), None)
-    underveis = paa_vei(svar.avganger, svar.oppdatert) if svar.strekning.gangtid_min else None
-    gangtid = bool(anbefalt and svar.strekning.gangtid_min)
-    skynd = gangtid and maa_skynde(anbefalt, svar.oppdatert)
-    rolig = rolig_alternativ(anbefalt, svar.avganger + svar.senere, svar.oppdatert) if gangtid else None
+    anbefalt = next((a for a in liste if a.tid == svar.dom.anbefalt), None)
+    gangtid = bool(svar.strekning.gangtid_min)
+    underveis = paa_vei(svar.avganger, svar.oppdatert) if gangtid else None
+    skynd = svar.dom.status == "knirk" and anbefalt is not None
+    # Er det et tidligere tog du rekker hvis du skynder deg? Da får du begge valgene.
+    raske = skynd_deg(liste, svar.oppdatert) if gangtid and not skynd else []
+    raskt = raske[0] if raske else None
 
     beskrivelse = svar.dom.undertekst
-    if rolig:
-        beskrivelse = (
-            f"Skynd deg til {anbefalt.tid} (gå senest {anbefalt.gaa_senest_rask:%H:%M}, "
-            f"fremme {anbefalt.forventet_ankomst:%H:%M}), eller gå rolig til {rolig.tid} "
-            f"(gå {rolig.gaa_senest:%H:%M}, fremme {rolig.forventet_ankomst:%H:%M})"
-        )
-    elif gangtid:
-        beskrivelse += (f" · skynd deg, gå senest {anbefalt.gaa_senest_rask:%H:%M}" if skynd
-                        else f" · gå {anbefalt.gaa_senest:%H:%M}")
+    if raskt:
+        beskrivelse += (f" · eller skynd deg til {raskt.tid} (gå senest {raskt.gaa_senest_rask:%H:%M}, "
+                        f"fremme {raskt.forventet_ankomst:%H:%M})")
     return {
         "strekning": svar.strekning.navn,
         "strekning_id": svar.strekning.strekning,
@@ -276,10 +272,11 @@ async def api_ha(request: Request):
         "tittel": svar.dom.tittel,
         "anbefalt": svar.dom.anbefalt,
         "gangtid_min": svar.strekning.gangtid_min,
-        "gaa_senest": anbefalt.gaa_senest.isoformat() if anbefalt else None,
-        "gaa_om_min": _min_til(anbefalt.gaa_senest, svar.oppdatert) if anbefalt else None,
+        "gaa_senest": (anbefalt.gaa_senest_rask if skynd else anbefalt.gaa_senest).isoformat() if anbefalt else None,
+        "gaa_om_min": _min_til(anbefalt.gaa_senest_rask if skynd else anbefalt.gaa_senest, svar.oppdatert)
+        if anbefalt else None,
         "gaa_senest_rask": anbefalt.gaa_senest_rask.isoformat() if anbefalt else None,
-        "skynd_deg": skynd,
+        "skynd_deg": bool(skynd),
         "fremme": anbefalt.forventet_ankomst.strftime("%H:%M") if anbefalt else None,
         "paa_vei": {
             "tid": underveis.tid,
@@ -290,14 +287,14 @@ async def api_ha(request: Request):
             "status": underveis.status,
             "spor": underveis.spor,
         } if underveis else None,
-        "rolig_alternativ": {
-            "tid": rolig.tid,
-            "gaa_senest": rolig.gaa_senest.isoformat(),
-            "gaa_om_min": _min_til(rolig.gaa_senest, svar.oppdatert),
-            "fremme": rolig.forventet_ankomst.strftime("%H:%M"),
-            "senere_fremme_min": int((rolig.forventet_ankomst - anbefalt.forventet_ankomst).total_seconds() // 60),
-            "status": rolig.status,
-        } if rolig else None,
+        "skynd_alternativ": {
+            "tid": raskt.tid,
+            "gaa_senest": raskt.gaa_senest_rask.isoformat(),
+            "gaa_om_min": _min_til(raskt.gaa_senest_rask, svar.oppdatert),
+            "fremme": raskt.forventet_ankomst.strftime("%H:%M"),
+            "tidligere_fremme_min": int((anbefalt.forventet_ankomst - raskt.forventet_ankomst).total_seconds() // 60),
+            "status": raskt.status,
+        } if raskt and anbefalt else None,
         "beskrivelse": beskrivelse,
         "avvik": any(a.status != "knirkefritt" for a in svar.avganger) or bool(svar.meldinger),
         "neste_tid": neste.tid if neste else None,
@@ -308,7 +305,7 @@ async def api_ha(request: Request):
              "innstilt": a.innstilt, "spor": a.spor, "linje": a.linje,
              "forventet": a.forventet_avgang.strftime("%H:%M"), "grunner": a.grunner,
              "gaa_senest": a.gaa_senest.strftime("%H:%M"),
-             "gaa_senest_rask": a.gaa_senest_rask.strftime("%H:%M")}
+             "gaa_senest_rask": a.gaa_senest_rask.strftime("%H:%M"), "knirkefri": a.tid == svar.dom.anbefalt}
             for a in svar.avganger
         ],
         "meldinger": [m.tittel for m in svar.meldinger],

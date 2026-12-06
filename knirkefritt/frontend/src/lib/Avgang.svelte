@@ -2,7 +2,9 @@
   import Ikon from './Ikon.svelte';
   import { klokke, gaaStatus, gaaTekst } from './api.js';
 
-  let { a, kompakt = false, gangtid = 0, naa = new Date() } = $props();
+  let { a, kompakt = false, gangtid = 0, naa = new Date(), merke = null } = $props();
+
+  const MERKE = { knirkefritt: 'Knirkefritt', skynd: 'Skynd deg' };
 
   const IKON = { knirkefritt: 'ok', knirk: 'knirk', innstilt: 'innstilt' };
   const forsinket = $derived(a.forsinkelse_min > 0 && !a.innstilt);
@@ -11,11 +13,13 @@
   );
   const gaa = $derived(gangtid && !a.innstilt ? gaaStatus(a, naa) : null);
   const detaljer = $derived(
-    [a.spor && `Spor ${a.spor}`, a.linje, `fremme ${klokke(a.forventet_ankomst)}`].filter(Boolean).join(' · '),
+    [a.spor && `Spor ${a.spor}`, a.linje, !a.innstilt && `fremme ${klokke(a.forventet_ankomst)}`, a.min_avgang && 'din avgang']
+      .filter(Boolean)
+      .join(' · '),
   );
 </script>
 
-<li class="avgang {a.status}" class:kompakt>
+<li class="avgang {a.status} {merke ? `m-${merke}` : ''}" class:kompakt>
   <div class="tid">
     <span class="planlagt" class:strek={a.innstilt || forsinket}>{klokke(a.planlagt_avgang)}</span>
     {#if forsinket}<span class="forventet">{klokke(a.forventet_avgang)}</span>{/if}
@@ -24,15 +28,19 @@
     <div class="status">
       <span class="ikon"><Ikon navn={IKON[a.status]} str={kompakt ? 16 : 18} /></span>
       <span>{tekst}</span>
-      {#if a.min_avgang && !kompakt}<span class="din">Din</span>{/if}
+      {#if merke && MERKE[merke]}<span class="merke">{MERKE[merke]}</span>{/if}
       {#if kompakt && gaa}
         <span class="gaa-liten {gaa.type}">{gaa.type === 'rolig' ? `gå ${gaa.tid}` : gaa.type === 'paa_vei' ? `går om ${gaa.om} min` : 'skynd deg'}</span>
       {/if}
     </div>
     {#if !kompakt && gaa}
-      <div class="gaa {gaa.type}" class:snart={(gaa.type === 'rolig' && gaa.om <= 5) || gaa.type === 'paa_vei'}>{gaaTekst(gaa)}</div>
+      <div class="gaa {gaa.type}" class:snart={(gaa.type === 'rolig' && gaa.om <= 5) || gaa.type === 'paa_vei'}>
+        {merke === 'skynd' && gaa.type === 'skynd' ? `Gå ${gaa.tid} · om ${gaa.om} min` : gaaTekst(gaa)}
+      </div>
     {/if}
-    {#if !kompakt}<div class="detaljer">{detaljer}</div>{/if}
+    {#if !kompakt}
+      <div class="detaljer">{a.innstilt && a.meldinger[0] ? `${detaljer} · ${a.meldinger[0].tittel}` : detaljer}</div>
+    {/if}
   </div>
 </li>
 
@@ -137,13 +145,51 @@
     font-size: 14px;
     font-weight: 400;
   }
-  .din {
+  .merke {
     margin-left: auto;
-    padding: 1px 8px;
+    padding: 2px 8px;
     border-radius: 99px;
-    background: var(--flate-2);
-    color: var(--dempet);
-    font-size: 12px;
-    font-weight: 600;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  /* Merkede rader fyller hele bredden i kortet, med farget kant til venstre */
+  .m-knirkefritt,
+  .m-skynd,
+  .m-paa_vei,
+  .avgang.innstilt:not(.kompakt) {
+    margin: 0 -16px;
+    padding-right: 16px;
+    padding-left: 12px;
+    border-left: 4px solid transparent;
+  }
+  .m-knirkefritt {
+    border-left-color: var(--ok);
+    background: var(--ok-bg);
+  }
+  .m-knirkefritt .merke {
+    background: var(--ok);
+    color: var(--bg);
+  }
+  .m-knirkefritt .gaa,
+  .m-knirkefritt .gaa.snart {
+    color: var(--ok);
+  }
+  .m-skynd {
+    border-left-color: var(--warn);
+    background: var(--warn-bg);
+  }
+  .m-skynd .merke {
+    background: var(--warn);
+    color: var(--bg);
+  }
+  .m-paa_vei {
+    border-left-color: var(--aksent);
+  }
+  .avgang.innstilt:not(.kompakt) {
+    opacity: 0.6;
   }
 </style>

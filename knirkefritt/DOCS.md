@@ -95,18 +95,20 @@ Slik ser svaret fra `/api/ha` ut:
   "status": "knirkefritt",
   "tittel": "Knirkefritt",
   "anbefalt": "08:38",
-  "beskrivelse": "Ta 08:38 · 08:08 har avvik · gå 08:20",
+  "beskrivelse": "Ta 08:38, gå 08:20",
   "gangtid_min": 18,
   "gaa_senest": "2026-12-08T08:20:00+01:00",
   "gaa_om_min": 12,
   "gaa_senest_rask": "2026-12-08T08:27:00+01:00",
   "skynd_deg": false,
+  "skynd_alternativ": null,
+  "paa_vei": null,
   "avvik": true,
   "neste_tid": "08:08",
   "neste_forsinkelse_min": 6,
   "avganger": [
-    {"tid": "08:08", "status": "knirk", "forsinkelse_min": 6, "spor": "2", "forventet": "08:14", "grunner": ["+6 min"], "gaa_senest": "07:56"},
-    {"tid": "08:38", "status": "knirkefritt", "forsinkelse_min": 0, "spor": "2", "forventet": "08:38", "grunner": [], "gaa_senest": "08:20"}
+    {"tid": "08:08", "status": "knirk", "forsinkelse_min": 6, "spor": "2", "forventet": "08:14", "grunner": ["+6 min"], "gaa_senest": "07:56", "knirkefri": false},
+    {"tid": "08:38", "status": "knirkefritt", "forsinkelse_min": 0, "spor": "2", "forventet": "08:38", "grunner": [], "gaa_senest": "08:20", "knirkefri": true}
   ],
   "meldinger": ["Signalfeil ved Lysaker"]
 }
@@ -133,63 +135,62 @@ automation:
           message: "{{ state_attr('sensor.knirkefritt_status', 'beskrivelse') }}"
 ```
 
-## Eksempel: «tid for å gå»
+## Slik leser du listen
 
-Under **Innstillinger** i appen setter du gangtiden til perrongen for hver strekning, både i vanlig tempo og når du skynder deg. For eksempel 18 og 11 minutter til Brakerøya, og 12 minutter til Oslo S. Da får du dette:
+Avgangene står sortert etter avgangstid. Fargen viser hvordan **morgenen din** går, ikke bare toget:
 
-| Klokka (toget går 08:08) | Appen viser |
-|---|---|
-| 07:45 | «Gå 07:50 · om 5 min» |
-| 07:53 | «Skynd deg · gå 07:57 · om 4 min» (oransje) |
-| 07:58 | Toget skjules, fordi du ikke rekker det |
+| Farge | Betyr | Eksempel |
+|---|---|---|
+| Grønn, **KNIRKEFRITT** | Den tidligste avgangen du rekker uten å løpe, og som ikke er innstilt | 08:38 · «Gå 08:20 · om 14 min» |
+| Gul, **SKYND DEG** | Et tidligere tog du rekker hvis du skynder deg | 08:23 · «Gå 08:12 · om 6 min» |
+| Blå kant | For sent å gå hjemmefra, men toget har ikke gått. Blir stående til det går. | 08:08 · «Toget går om 2 min» |
+| Nedtonet | Innstilt | 08:08 · Innstilt |
 
-- Er toget forsinket, regnes tidene ut fra når det faktisk går.
-- `skynd_deg` er `true` når den anbefalte avgangen bare rekkes hvis du skynder deg.
+Avganger etter den grønne vises kompakt under **Senere**.
 
-### Skynde seg eller gå rolig?
+Litt forsinkelse gjør ikke morgenen knirkete. Et tog som er 3 minutter forsinket kan være grønt, og forsinkelsen vises med ⚠ og ny tid på samme rad.
 
-Når du bare rekker toget hvis du skynder deg, anbefaler ikke appen noe. Den viser begge valgene, så du kan bestemme selv:
+Øverst står én statuslinje:
 
-```
-Ta 08:08 eller 08:38
-SKYND DEG  08:08              Gå 07:57 · om 4 min · fremme 08:41
-GÅ ROLIG   08:38  +30 min         Gå 08:20 · om 27 min · fremme 09:11
-```
+- **● Knirkefritt · ta 08:38, gå 08:20**: det finnes et tog du rekker rolig
+- **● Skynd deg · ta 08:23, gå senest 08:12**: du rekker bare et tog hvis du skynder deg
+- **● Ingen tog du rekker**: alt du rekker er innstilt
 
-I Home Assistant finner du det samme i `rolig_alternativ`, og `beskrivelse` blir for eksempel:
+Gangtiden setter du under **Innstillinger → Strekninger**, både i vanlig tempo og når du skynder deg.
 
-> Skynd deg til 08:08 (gå senest 07:57, fremme 08:41), eller gå rolig til 08:38 (gå 08:20, fremme 09:11)
+### I Home Assistant
+
+- `anbefalt` er den grønne avgangen, og `gaa_senest` er når du må gå.
+- Finnes det ingen grønn avgang, er `anbefalt` den gule, `skynd_deg` er `true` og `gaa_senest` er siste frist når du skynder deg.
+- `skynd_alternativ` er et tidligere tog du rekker hvis du skynder deg, ellers `null`:
 
 ```json
-"rolig_alternativ": {
-  "tid": "08:38",
-  "gaa_senest": "2026-12-08T08:20:00+01:00",
-  "gaa_om_min": 27,
-  "fremme": "09:11",
-  "senere_fremme_min": 30,
+"skynd_alternativ": {
+  "tid": "08:23",
+  "gaa_senest": "2026-12-08T08:12:00+01:00",
+  "gaa_om_min": 6,
+  "fremme": "08:56",
+  "tidligere_fremme_min": 15,
   "status": "knirkefritt"
 }
 ```
 
-### På vei til stasjonen
+  `beskrivelse` blir da for eksempel:
 
-Når det er for sent å gå hjemmefra til et tog, forsvinner det ikke fra listen. Det blir stående til det har gått fra perrongen, slik at du kan følge med mens du går. Statuskortet øverst anbefaler bare tog du rekker hjemmefra.
+  > Ta 08:38, gå 08:20 · eller skynd deg til 08:23 (gå senest 08:12, fremme 08:56)
 
-```
-08:08 → 08:13   ⚠ +5 min
-                Toget går om 10 min
-                Spor 2 · R13 · fremme 08:46
-```
-
-I Home Assistant ligger dette i `paa_vei` (`null` når det ikke finnes noe slikt tog):
+- `paa_vei` er toget du er på vei til, mens det fortsatt ikke har gått (`null` ellers):
 
 ```json
 "paa_vei": {"tid": "08:08", "forventet": "08:13", "gaar_om_min": 10, "forsinkelse_min": 5,
             "innstilt": false, "status": "knirk", "spor": "2"}
 ```
 
-`rolig_alternativ` er `null` når du har god tid, eller når det ikke finnes noe senere tog du rekker i vanlig tempo.
-- `sensor.knirkefritt_ga_senest` er et tidspunkt som du kan bruke direkte som trigger:
+- Hver avgang i `avganger` har `knirkefri: true/false`.
+
+### Varsel når det er tid for å gå
+
+`sensor.knirkefritt_ga_senest` er et tidspunkt som du kan bruke direkte som trigger:
 
 ```yaml
 automation:
@@ -212,8 +213,20 @@ Navnet på entiteten lages av sensornavnet, så sjekk under **Innstillinger → 
 
 ## Statusord
 
+`status` i `/api/ha` sier hvordan morgenen din går:
+
 | Status | Betyr |
 |---|---|
-| `knirkefritt` | Avgangen går som planlagt (mindre enn terskelen forsinket, som standard 3 min) |
+| `knirkefritt` | Du rekker et tog uten å løpe |
+| `knirk` | Du rekker bare et tog hvis du skynder deg |
+| `innstilt` | Ingen tog du rekker går |
+
+Hver avgang har sin egen `status`, som gjelder selve toget:
+
+| Status | Betyr |
+|---|---|
+| `knirkefritt` | Går som planlagt (mindre enn terskelen forsinket, som standard 3 min) |
 | `knirk` | Forsinket, eller det er en hendelse på strekningen |
-| `innstilt` | Avgangen er innstilt |
+| `innstilt` | Innstilt |
+
+`binary_sensor.knirkefritt_avvik` slår seg på når et av togene i listen har avvik, også når morgenen din likevel er knirkefri.

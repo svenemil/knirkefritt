@@ -180,9 +180,10 @@ En ferdig **blueprint** følger med i v0.5.
 |---|---|---|---|
 | **v0.1** ✅ | Entur: de neste to avgangene, begge retninger | «Nå»-skjermen, strekningsvelger, pendlerprofil, tema, PWA | HA-tillegg med ingress og port 8099, REST-endepunkt |
 | **v0.2** ✅ | Søk etter stasjoner, sjekk av direkte tog | Legge til, slette og velge favoritter blant strekningene | Sensorene følger den aktive strekningen |
-| **v0.3** | Lagrer observasjoner og regner ut punktlighet | Statistikkskjermen | Punktlighet i `/api/ha` |
-| **v0.4** | Entur SX-avvik og Bane NOR | Avviksmeldinger med årsak | MQTT Discovery når broker finnes |
-| **v0.5** | Togsett og belegg | Kapasitetsindikator | Attributter for togsett og belegg, blueprint for varsler |
+| **v0.3** ✅ | Knirkefri avgang: tidligste tog du rekker uten å løpe | Én sortert liste med farger og en kort statuslinje | `status` gjelder morgenen din, `skynd_alternativ` |
+| **v0.4** | Lagrer observasjoner og regner ut punktlighet | Statistikkskjermen | Punktlighet i `/api/ha` |
+| **v0.5** | Entur SX-avvik og Bane NOR | Avviksmeldinger med årsak | MQTT Discovery når broker finnes |
+| **v0.6** | Togsett og belegg | Kapasitetsindikator | Attributter for togsett og belegg, blueprint for varsler |
 
 ## v0.1: ferdig
 
@@ -190,7 +191,7 @@ En ferdig **blueprint** følger med i v0.5.
 - NSR-ID-er: Brakerøya stasjon `NSR:StopPlace:58830`, Oslo S `NSR:StopPlace:59872`. Toget er R13 fra spor 2.
 - API: `/api/naa`, `/api/aktiv-strekning` (GET/POST), `/api/innstillinger` (GET/PUT), `/api/ha`.
 - PWA: «Nå»-skjermen, arket for å velge strekning (også ved sveip), pendlerprofil, tema (auto/lys/mørk) og offline med siste kjente status.
-- I v0.1 hentes data når appen eller HA spør, og svaret mellomlagres i 30 sekunder. Fast innhenting kommer i v0.3, sammen med lagring.
+- I v0.1 hentes data når appen eller HA spør, og svaret mellomlagres i 30 sekunder. Fast innhenting kommer i v0.4, sammen med lagring.
 
 ## v0.2: ferdig
 
@@ -200,7 +201,13 @@ En ferdig **blueprint** følger med i v0.5.
 - Ny API: `/api/sok`, `/api/forhandsvis`, `POST /api/strekninger`, `DELETE /api/strekninger/{id}`, `/api/oversikt`.
 - Appen husker hvilken retning du brukte sist for hvert par.
 
-## Neste: v0.3
+## v0.3: ferdig
+
+- «Knirkefritt» betyr at morgenen din går uten knirk: det finnes et tog du rekker uten å løpe, og som ikke er innstilt. Litt forsinkelse vises, men endrer ikke valget.
+- Nå-siden: én statuslinje og én liste sortert etter avgangstid. Grønn for den knirkefrie, gul for tidligere tog du må skynde deg til, blå kant for toget du er på vei til.
+- Merkingen regnes ut i appen hvert 15. sekund, så den følger klokka mellom oppdateringene.
+
+## Neste: v0.4
 
 1. Planlagt innhenting hvert minutt i rushtiden, og lagring av hver observasjon i SQLite.
 2. Beregne punktlighet per avgang og ukedag.

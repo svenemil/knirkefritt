@@ -8,6 +8,7 @@ from datetime import datetime
 import httpx
 
 URL = "https://api.entur.io/journey-planner/v3/graphql"
+GEOCODER = "https://api.entur.io/geocoder/v1/autocomplete"
 
 SPORRING = """
 query Reiser($fra: String!, $til: String!, $antall: Int!, $tid: DateTime) {
@@ -87,3 +88,30 @@ class EnturKlient:
 
         self._cache[noekkel] = (_time.monotonic(), reiser)
         return reiser
+
+    async def sok_stasjoner(self, tekst: str, antall: int = 8) -> list[dict]:
+        """Jernbanestasjoner som passer med søketeksten, f.eks. «Ask» → Asker, Askim."""
+        tekst = tekst.strip()
+        if len(tekst) < 2:
+            return []
+        noekkel = ("sok", tekst.lower(), antall)
+        treff = self._cache.get(noekkel)
+        if treff and _time.monotonic() - treff[0] < 3600:
+            return treff[1]
+        try:
+            svar = await self._http.get(GEOCODER, params={
+                "text": tekst, "size": antall, "layers": "venue", "categories": "railStation", "lang": "no",
+            })
+            svar.raise_for_status()
+            data = svar.json()
+        except (httpx.HTTPError, ValueError) as e:
+            raise EnturFeil(f"Fikk ikke søkt hos Entur: {e}") from e
+
+        stasjoner = [
+            {"id": f["properties"]["id"], "navn": f["properties"]["name"],
+             "sted": f["properties"].get("locality") or f["properties"].get("county")}
+            for f in data.get("features", [])
+            if f["properties"].get("id", "").startswith("NSR:StopPlace:")
+        ]
+        self._cache[noekkel] = (_time.monotonic(), stasjoner)
+        return stasjoner

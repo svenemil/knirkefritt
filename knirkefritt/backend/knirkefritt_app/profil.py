@@ -68,9 +68,11 @@ def velg_strekning(innst: Innstillinger, tilstand: Tilstand, strekning_id: str |
     """Brukeren velger strekning manuelt. `None` betyr «Auto»."""
     if strekning_id is None:
         return tilstand.model_copy(update={"overstyring": None})
-    if not innst.strekning(strekning_id):
+    s = innst.strekning(strekning_id)
+    if not s:
         raise ValueError(f"Ukjent strekning: {strekning_id}")
     return Tilstand(
         overstyring=Overstyring(strekning=strekning_id, gyldig_til=neste_vindusgrense(innst, naa)),
         siste_valgte=strekning_id,
+        sist_brukt={**tilstand.sist_brukt, s.par: strekning_id},
     )

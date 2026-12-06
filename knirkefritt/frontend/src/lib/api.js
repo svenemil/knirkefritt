@@ -80,3 +80,28 @@ export function gaaTekst(g) {
   const om = g.om <= 60 ? ` · om ${g.om} min` : '';
   return g.type === 'skynd' ? `Skynd deg · gå ${g.tid}${om}` : `Gå ${g.tid}${om}`;
 }
+
+// ---------- strekninger ----------
+
+const q = encodeURIComponent;
+
+export const sokStasjoner = (tekst) => kall(`api/sok?q=${q(tekst)}`);
+export const forhandsvis = (fra, til) => kall(`api/forhandsvis?fra=${q(fra)}&til=${q(til)}`);
+export const leggTilStrekning = (ny) => kall('api/strekninger', { method: 'POST', body: JSON.stringify(ny) });
+export const slettStrekning = (id) => kall(`api/strekninger/${q(id)}`, { method: 'DELETE' });
+export const hentOversikt = () => kall('api/oversikt');
+
+/** Slår sammen en strekning og motsatt retning til ett par, i rekkefølgen de ble lagt til. */
+export function grupperPar(strekninger) {
+  const par = new Map();
+  for (const s of strekninger) {
+    const noekkel = [s.fra, s.til].sort().join('|');
+    if (!par.has(noekkel)) par.set(noekkel, { par: noekkel, strekninger: [], favoritt: false });
+    const p = par.get(noekkel);
+    p.strekninger.push(s);
+    p.favoritt ||= Boolean(s.favoritt);
+  }
+  return [...par.values()];
+}
+
+export const parNavn = (s) => `${s.fra_navn} ⇄ ${s.til_navn}`;

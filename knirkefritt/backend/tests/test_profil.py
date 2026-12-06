@@ -59,3 +59,9 @@ def test_rask_gangtid_kan_ikke_vaere_tregere_enn_vanlig():
     s = Strekning(id="x", fra="a", fra_navn="A", til="b", til_navn="B", gangtid_min=10, gangtid_rask_min=15)
     assert s.gangtid_rask_min == 10
     assert Strekning(id="x", fra="a", fra_navn="A", til="b", til_navn="B", gangtid_min=12).gangtid_rask_min == 12
+
+
+def test_valg_husker_retning_per_par():
+    tilstand = velg_strekning(STANDARD, Tilstand(), "oslo-brakeroya", t(8, "15:30"))
+    par = STANDARD.strekning("oslo-brakeroya").par
+    assert tilstand.sist_brukt == {par: "oslo-brakeroya"}

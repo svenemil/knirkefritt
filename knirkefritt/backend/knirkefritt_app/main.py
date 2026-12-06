@@ -11,6 +11,7 @@ Endepunkter:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -25,9 +26,10 @@ from pydantic import BaseModel
 
 from . import __version__
 from .entur import EnturFeil, EnturKlient
+from .forhandsvis import oppsummer
 from .innstillinger import (
-    Innstillinger, lagre_innstillinger, lagre_tilstand, les_innstillinger, les_tilleggsvalg,
-    les_tilstand,
+    Innstillinger, NyStrekning, Strekning, lagre_innstillinger, lagre_tilstand, legg_til,
+    les_innstillinger, les_tilleggsvalg, les_tilstand, slett,
 )
 from .profil import AktivStrekning, aktiv_strekning, velg_strekning
 from .status import (
@@ -90,6 +92,16 @@ def _aktiv_svar(innst: Innstillinger, aktiv: AktivStrekning) -> AktivSvar:
                      gangtid_rask_min=s.gangtid_rask_min)
 
 
+async def _beregn(entur: EnturKlient, innst: Innstillinger, s: Strekning, tid: datetime):
+    """Henter avganger for én strekning og gir (hovedavganger, senere, dom)."""
+    mine = [t for v in innst.pendling.vinduer if v.strekning == s.id for t in v.mine_avganger]
+    legs = await entur.direkte_reiser(s.fra, s.til)
+    alle = [til_avgang(leg, innst.terskel_forsinkelse_min, mine,
+                       s.gangtid_min, s.gangtid_rask_min) for leg in legs]
+    hoved, senere = velg_avganger(ikke_gaatt(alle, tid))
+    return hoved, senere, lag_dom(hoved, s.gangtid_min, tid, senere)
+
+
 async def _hent_naa(request: Request, strekning_id: str | None) -> NaaSvar:
     innst = les_innstillinger()
     tid = naa()
@@ -100,17 +112,11 @@ async def _hent_naa(request: Request, strekning_id: str | None) -> NaaSvar:
         aktiv = AktivStrekning(strekning_id, "manuell")
 
     s = innst.strekning(aktiv.strekning_id)
-    mine = [t for v in innst.pendling.vinduer if v.strekning == s.id for t in v.mine_avganger]
-
     try:
-        legs = await request.app.state.entur.direkte_reiser(s.fra, s.til)
+        hoved, senere, dom = await _beregn(request.app.state.entur, innst, s, tid)
     except EnturFeil as e:
         log.warning("%s", e)
         raise HTTPException(502, str(e)) from e
-
-    alle = [til_avgang(leg, innst.terskel_forsinkelse_min, mine,
-                       s.gangtid_min, s.gangtid_rask_min) for leg in legs]
-    hoved, senere = velg_avganger(ikke_gaatt(alle, tid))
 
     meldinger: dict[str, Melding] = {}
     for a in hoved:
@@ -119,7 +125,7 @@ async def _hent_naa(request: Request, strekning_id: str | None) -> NaaSvar:
 
     return NaaSvar(
         strekning=_aktiv_svar(innst, aktiv),
-        dom=lag_dom(hoved, s.gangtid_min, tid, senere),
+        dom=dom,
         avganger=hoved,
         senere=senere,
         meldinger=list(meldinger.values()),
@@ -169,6 +175,72 @@ def _hel(t: datetime) -> datetime:
 
 def _min_til(maal: datetime, fra: datetime) -> int:
     return max(0, int((maal - _hel(fra)).total_seconds() // 60))
+
+
+# ---------- strekninger: søk, forhåndsvisning, legg til, slett, oversikt ----------
+
+@app.get("/api/sok")
+async def api_sok(request: Request, q: str = ""):
+    """Jernbanestasjoner som passer med `q`."""
+    try:
+        return await request.app.state.entur.sok_stasjoner(q)
+    except EnturFeil as e:
+        raise HTTPException(502, str(e)) from e
+
+
+@app.get("/api/forhandsvis")
+async def api_forhandsvis(request: Request, fra: str, til: str):
+    """Finnes det direkte tog, hvilke linjer, hvor ofte og hvor lenge tar det?"""
+    if fra == til:
+        raise HTTPException(400, "Fra og til må være to forskjellige stasjoner")
+    try:
+        legs = await request.app.state.entur.direkte_reiser(fra, til, antall=8)
+    except EnturFeil as e:
+        raise HTTPException(502, str(e)) from e
+    return oppsummer(legs)
+
+
+@app.post("/api/strekninger")
+async def api_ny_strekning(ny: NyStrekning):
+    try:
+        innst, ny_strekning = legg_til(les_innstillinger(), ny)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    lagre_innstillinger(innst)
+    return {"strekning": ny_strekning, "innstillinger": innst}
+
+
+@app.delete("/api/strekninger/{strekning_id}", response_model=Innstillinger)
+async def api_slett_strekning(strekning_id: str, begge: bool = True):
+    try:
+        innst = slett(les_innstillinger(), strekning_id, begge)
+    except KeyError as e:
+        raise HTTPException(404, f"Ukjent strekning: {strekning_id}") from e
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    lagre_innstillinger(innst)
+    return innst
+
+
+@app.get("/api/oversikt")
+async def api_oversikt(request: Request):
+    """Status for hver favoritt, i retningen du ville åpnet den: aktiv, sist brukt eller første."""
+    innst, tilstand, tid = les_innstillinger(), les_tilstand(), naa()
+    aktiv = aktiv_strekning(innst, tilstand, tid).strekning_id
+    valgte: list[Strekning] = []
+    for par in dict.fromkeys(s.par for s in innst.strekninger if s.favoritt):
+        gruppe = [s for s in innst.strekninger if s.par == par]
+        foretrukket = aktiv if any(s.id == aktiv for s in gruppe) else tilstand.sist_brukt.get(par)
+        valgte.append(next((s for s in gruppe if s.id == foretrukket), gruppe[0]))
+
+    async def en(s: Strekning) -> dict:
+        try:
+            _, _, dom = await _beregn(request.app.state.entur, innst, s, tid)
+            return {"par": s.par, "strekning": s.id, "status": dom.status, "anbefalt": dom.anbefalt}
+        except EnturFeil:
+            return {"par": s.par, "strekning": s.id, "status": "ukjent", "anbefalt": None}
+
+    return await asyncio.gather(*(en(s) for s in valgte))
 
 
 @app.get("/api/ha")

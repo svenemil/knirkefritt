@@ -179,10 +179,10 @@ En ferdig **blueprint** følger med i v0.5.
 | Versjon | Data | Grensesnitt | HA |
 |---|---|---|---|
 | **v0.1** ✅ | Entur: de neste to avgangene, begge retninger | «Nå»-skjermen, strekningsvelger, pendlerprofil, tema, PWA | HA-tillegg med ingress og port 8099, REST-endepunkt |
-| **v0.2** | Lagrer observasjoner og regner ut punktlighet | Statistikkskjermen | Punktlighet i `/api/ha` |
-| **v0.3** | Entur SX-avvik og Bane NOR | Avviksmeldinger med årsak | MQTT Discovery når broker finnes |
-| **v0.4** | Togsett og belegg | Kapasitetsindikator | Attributter for togsett og belegg |
-| **v0.5** | Flere strekninger | Legge til og redigere strekninger i appen | Blueprint for varsler, eventuelt HACS-integrasjon |
+| **v0.2** ✅ | Søk etter stasjoner, sjekk av direkte tog | Legge til, slette og velge favoritter blant strekningene | Sensorene følger den aktive strekningen |
+| **v0.3** | Lagrer observasjoner og regner ut punktlighet | Statistikkskjermen | Punktlighet i `/api/ha` |
+| **v0.4** | Entur SX-avvik og Bane NOR | Avviksmeldinger med årsak | MQTT Discovery når broker finnes |
+| **v0.5** | Togsett og belegg | Kapasitetsindikator | Attributter for togsett og belegg, blueprint for varsler |
 
 ## v0.1: ferdig
 
@@ -190,9 +190,17 @@ En ferdig **blueprint** følger med i v0.5.
 - NSR-ID-er: Brakerøya stasjon `NSR:StopPlace:58830`, Oslo S `NSR:StopPlace:59872`. Toget er R13 fra spor 2.
 - API: `/api/naa`, `/api/aktiv-strekning` (GET/POST), `/api/innstillinger` (GET/PUT), `/api/ha`.
 - PWA: «Nå»-skjermen, arket for å velge strekning (også ved sveip), pendlerprofil, tema (auto/lys/mørk) og offline med siste kjente status.
-- I v0.1 hentes data når appen eller HA spør, og svaret mellomlagres i 30 sekunder. Fast innhenting kommer i v0.2, sammen med lagring.
+- I v0.1 hentes data når appen eller HA spør, og svaret mellomlagres i 30 sekunder. Fast innhenting kommer i v0.3, sammen med lagring.
 
-## Neste: v0.2
+## v0.2: ferdig
+
+- Bare tog, og bare direkte reiser. Reiser med bytte avvises i forhåndsvisningen.
+- En strekning lagres som to retninger. Favoritt gjelder paret.
+- Hovedvisningen viser fortsatt bare én strekning. Favorittene, med status, ligger i strekningsvelgeren. Andre strekninger ligger sammenfoldet under «Andre».
+- Ny API: `/api/sok`, `/api/forhandsvis`, `POST /api/strekninger`, `DELETE /api/strekninger/{id}`, `/api/oversikt`.
+- Appen husker hvilken retning du brukte sist for hvert par.
+
+## Neste: v0.3
 
 1. Planlagt innhenting hvert minutt i rushtiden, og lagring av hver observasjon i SQLite.
 2. Beregne punktlighet per avgang og ukedag.

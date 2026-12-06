@@ -119,6 +119,18 @@ def test_rolig_alternativ_naar_du_maa_skynde_deg():
     assert maa_skynde(tidlig, KL("07:53"))                # må skynde seg til 08:08
     assert rolig_alternativ(tidlig, alle, KL("07:53")) is rolig_tog
 
+    # Det siste minuttet («Gå nå!») vises fortsatt begge valg
+    assert rolig_alternativ(tidlig, alle, KL("07:57")) is rolig_tog
+    # Fra 07:58 rekkes ikke 08:08, og den er ute av listen
+    assert [a.tid for a in kan_rekkes(alle, KL("07:58"))] == ["08:38", "09:08"]
+
+
+def test_skynd_deg_fra_samme_minutt_som_vanlig_gaatid():
+    from knirkefritt_app.status import maa_skynde
+    a = til_avgang(leg("08:08"), 3, MINE, 18, 11)
+    assert not maa_skynde(a, KL("07:49"))
+    assert maa_skynde(a, KL("07:50"))   # «Gå 07:50 · om 0 min» betyr at du allerede må skynde deg
+
 
 def test_rolig_alternativ_hopper_over_innstilte():
     from knirkefritt_app.status import rolig_alternativ

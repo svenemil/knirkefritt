@@ -21,9 +21,10 @@
   const anbefalt = $derived(data?.avganger.find((a) => klokke(a.planlagt_avgang) === data.dom.anbefalt));
   const gaa = $derived(gangtid && anbefalt ? gaaStatus(anbefalt, naaTid) : null);
 
-  // Må du skynde deg? Da vises første tog du rekker i vanlig tempo ved siden av, så du kan velge selv.
+  // Har du ikke lenger tid til å gå i vanlig tempo? Da vises første tog du rekker rolig ved siden av,
+  // så du kan velge selv. Gjelder helt til det første toget forsvinner, også det siste minuttet («Gå nå!»).
   const rolig = $derived.by(() => {
-    if (gaa?.type !== 'skynd') return null;
+    if (!gaa || gaa.type === 'rolig') return null;
     return [...data.avganger, ...data.senere].find(
       (a) => a.planlagt_avgang > anbefalt.planlagt_avgang && !a.innstilt && minutterTil(a.gaa_senest, naaTid) > 0,
     );
@@ -144,7 +145,9 @@
         <div class="alt skynd">
           <span class="etikett">Skynd deg</span>
           <b>{data.dom.anbefalt}</b>
-          <span class="linje">Gå {gaa.tid} · om {gaa.om} min · fremme {klokke(anbefalt.forventet_ankomst)}</span>
+          <span class="linje">
+            {gaa.type === 'naa' ? 'Gå nå!' : `Gå ${gaa.tid} · om ${gaa.om} min`} · fremme {klokke(anbefalt.forventet_ankomst)}
+          </span>
         </div>
         <div class="alt">
           <span class="etikett">Gå rolig</span>

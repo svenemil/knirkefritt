@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.1.1
+
+- Begge valgene («Skynd deg» og «Gå rolig») vises nå helt til den første avgangen forsvinner, også i det siste minuttet når det står «Gå nå!».
+
 ## 0.1.0
 
 - Gangtid til perrongen per strekning, i vanlig tempo og når du skynder deg. Appen viser «Gå 08:20 · om 12 min» eller «Skynd deg · gå 08:27». Tog du ikke rekker, skjules.

@@ -33,7 +33,7 @@ from .innstillinger import (
 )
 from .profil import AktivStrekning, aktiv_strekning, velg_strekning
 from .status import (
-    Avgang, Dom, Melding, del_opp, lag_dom, paa_vei, skynd_deg, til_avgang,
+    Avgang, Dom, Melding, del_opp, lag_dom, paa_vei, skynd_deg, staaplass, til_avgang,
 )
 
 TZ = ZoneInfo("Europe/Oslo")
@@ -259,8 +259,13 @@ async def api_ha(request: Request):
     # Er det et tidligere tog du rekker hvis du skynder deg? Da får du begge valgene.
     raske = skynd_deg(liste, svar.oppdatert) if gangtid and not skynd else []
     raskt = raske[0] if raske else None
+    # Et tidligere tog med ståplass, hvis du heller vil være fremme tidligere enn å sitte
+    trange = staaplass(liste, svar.oppdatert) if svar.dom.status == "knirkefritt" else []
+    trangt = trange[0] if trange else None
 
     beskrivelse = svar.dom.undertekst
+    if trangt:
+        beskrivelse += f" · {trangt.tid} har bare ståplass"
     if raskt:
         beskrivelse += (f" · eller skynd deg til {raskt.tid} (gå senest {raskt.gaa_senest_rask:%H:%M}, "
                         f"fremme {raskt.forventet_ankomst:%H:%M})")
@@ -278,6 +283,7 @@ async def api_ha(request: Request):
         "gaa_senest_rask": anbefalt.gaa_senest_rask.isoformat() if anbefalt else None,
         "skynd_deg": bool(skynd),
         "fremme": anbefalt.forventet_ankomst.strftime("%H:%M") if anbefalt else None,
+        "belegg": anbefalt.belegg if anbefalt else None,
         "paa_vei": {
             "tid": underveis.tid,
             "forventet": underveis.forventet_avgang.strftime("%H:%M"),
@@ -295,6 +301,12 @@ async def api_ha(request: Request):
             "tidligere_fremme_min": int((anbefalt.forventet_ankomst - raskt.forventet_ankomst).total_seconds() // 60),
             "status": raskt.status,
         } if raskt and anbefalt else None,
+        "staaplass_alternativ": {
+            "tid": trangt.tid,
+            "gaa_senest": trangt.gaa_senest.isoformat(),
+            "fremme": trangt.forventet_ankomst.strftime("%H:%M"),
+            "belegg": trangt.belegg,
+        } if trangt else None,
         "beskrivelse": beskrivelse,
         "avvik": any(a.status != "knirkefritt" for a in svar.avganger) or bool(svar.meldinger),
         "neste_tid": neste.tid if neste else None,
@@ -305,7 +317,8 @@ async def api_ha(request: Request):
              "innstilt": a.innstilt, "spor": a.spor, "linje": a.linje,
              "forventet": a.forventet_avgang.strftime("%H:%M"), "grunner": a.grunner,
              "gaa_senest": a.gaa_senest.strftime("%H:%M"),
-             "gaa_senest_rask": a.gaa_senest_rask.strftime("%H:%M"), "knirkefri": a.tid == svar.dom.anbefalt}
+             "gaa_senest_rask": a.gaa_senest_rask.strftime("%H:%M"), "knirkefri": a.tid == svar.dom.anbefalt,
+             "belegg": a.belegg}
             for a in svar.avganger
         ],
         "meldinger": [m.tittel for m in svar.meldinger],

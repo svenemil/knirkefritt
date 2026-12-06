@@ -183,7 +183,7 @@ En ferdig **blueprint** følger med i v0.5.
 | **v0.3** ✅ | Knirkefri avgang: tidligste tog du rekker uten å løpe | Én sortert liste med farger og en kort statuslinje | `status` gjelder morgenen din, `skynd_alternativ` |
 | **v0.4** | Lagrer observasjoner og regner ut punktlighet | Statistikkskjermen | Punktlighet i `/api/ha` |
 | **v0.5** | Entur SX-avvik og Bane NOR | Avviksmeldinger med årsak | MQTT Discovery når broker finnes |
-| **v0.6** | Togsett og belegg | Kapasitetsindikator | Attributter for togsett og belegg, blueprint for varsler |
+| **v0.6** | Togsett (antall sett, redusert tog) | Togsett i listen | Attributter for togsett, blueprint for varsler |
 
 ## v0.1: ferdig
 
@@ -206,6 +206,12 @@ En ferdig **blueprint** følger med i v0.5.
 - «Knirkefritt» betyr at morgenen din går uten knirk: det finnes et tog du rekker uten å løpe, og som ikke er innstilt. Litt forsinkelse vises, men endrer ikke valget.
 - Nå-siden: én statuslinje og én liste sortert etter avgangstid. Grønn for den knirkefrie, gul for tidligere tog du må skynde deg til, blå kant for toget du er på vei til.
 - Merkingen regnes ut i appen hvert 15. sekund, så den følger klokka mellom oppdateringene.
+
+## v0.3.2: belegg
+
+- `occupancyStatus` fra Entur (Vy sin prognose) for stasjonen du går på.
+- Ståplass og fullt gjør at toget ikke blir knirkefritt. Det vises med oransje merke, og neste tog med sitteplass blir grønt.
+- Togsett finnes ikke i Journey Planner (bare tognummer). Mulige kilder er Entur Scheduled stock API (beta) og Seatmap API, som krever avtale, og Bane NOR sin API-portal, som krever registrering. Må undersøkes.
 
 ## Neste: v0.4
 

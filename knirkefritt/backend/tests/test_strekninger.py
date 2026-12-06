@@ -135,4 +135,4 @@ def test_buss_for_tog_gir_neste_tog():
 
     s = Strekning(id="sande-oslo-s", fra="A", fra_navn="Sande", til="B", til_navn="Oslo S")
     dom = asyncio.run(_buss_for_tog_dom(Entur(), s, datetime(2026, 12, 6, 22, 30, tzinfo=TZ)))
-    assert (dom.status, dom.tittel, dom.undertekst) == ("knirk", "Buss for tog", "neste tog ons. 05:35")
+    assert (dom.status, dom.tittel, dom.undertekst) == ("knirk", "Buss for tog", "neste vanlige tog ons. 05:35")

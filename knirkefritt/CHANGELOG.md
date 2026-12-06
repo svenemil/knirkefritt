@@ -2,7 +2,7 @@
 
 ## 0.4.3
 
-- **Buss for tog på Nå-skjermen:** Før sto det «Ingen avganger» i rødt når det gikk buss for tog. Nå viser statuslinjen «Buss for tog» i gult, sammen med når neste tog går, for eksempel «neste tog i morgen 05:35». Har Entur en varseltekst, vises den under. Bussene i listen kommer i v0.5.
+- **Buss for tog på Nå-skjermen:** Før sto det «Ingen avganger» i rødt når det gikk buss for tog. Nå viser statuslinjen «Buss for tog» i gult, sammen med når neste vanlige tog går, for eksempel «neste vanlige tog i morgen 05:35». Har Entur en varseltekst, vises den under. Bussene i listen kommer i v0.5.
 
 ## 0.4.2
 

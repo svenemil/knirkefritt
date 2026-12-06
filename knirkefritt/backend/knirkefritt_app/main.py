@@ -118,7 +118,7 @@ async def _beregn(entur: EnturKlient, innst: Innstillinger, s: Strekning, tid: d
 async def _buss_for_tog_dom(entur: EnturKlient, s: Strekning, tid: datetime) -> Dom:
     """Går det bare buss for tog: når går neste tog? Ser opptil en uke frem, fra kl. 04 hver dag.
 
-    Eksempel: Dom(status="knirk", tittel="Buss for tog", undertekst="neste tog man. 06:34")
+    Eksempel: Dom(status="knirk", tittel="Buss for tog", undertekst="neste vanlige tog man. 06:34")
     """
     for dager in range(1, 8):
         start = datetime.combine(tid.date() + timedelta(days=dager), time(4), TZ)
@@ -127,8 +127,8 @@ async def _buss_for_tog_dom(entur: EnturKlient, s: Strekning, tid: datetime) -> 
             avgang = datetime.fromisoformat(legs[0]["fromEstimatedCall"]["aimedDepartureTime"]).astimezone(TZ)
             dag = "i morgen" if dager == 1 else DAGER[avgang.weekday()]
             return Dom(status="knirk", tittel="Buss for tog", anbefalt=None,
-                       undertekst=f"neste tog {dag} {avgang:%H:%M}")
-    return Dom(status="knirk", tittel="Buss for tog", anbefalt=None, undertekst="ingen tog den neste uka")
+                       undertekst=f"neste vanlige tog {dag} {avgang:%H:%M}")
+    return Dom(status="knirk", tittel="Buss for tog", anbefalt=None, undertekst="ingen vanlige tog den neste uka")
 
 
 def _intervall(alle: list[Avgang]) -> int | None:

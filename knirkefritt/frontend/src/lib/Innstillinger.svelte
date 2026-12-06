@@ -249,13 +249,15 @@
     flex-direction: column;
     gap: 4px;
     flex: 1;
+    min-width: 0; /* lar feltene krympe, ellers bestemmer iOS bredden */
   }
   label span {
     color: var(--dempet);
     font-size: 13px;
   }
   .rad {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 12px;
   }
   input,
@@ -267,6 +269,20 @@
     border-radius: 10px;
     background: var(--bg);
     font-size: 16px; /* hindrer zoom i iOS */
+  }
+  /* iOS Safari gir tidsfelt egen bredde og sentrert tekst; gjør dem som de andre feltene */
+  input[type='time'] {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+    text-align: left;
+    line-height: 44px;
+  }
+  input[type='time']::-webkit-date-and-time-value {
+    margin: 0;
+    text-align: left;
   }
 
   .dager {

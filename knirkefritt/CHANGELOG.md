@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.4.1
+
+- Tidsfeltene i pendlerprofilen (Fra og Til) var for brede på iPhone, overlappet hverandre og gikk utenfor skjermen. Nå ligger de i to like kolonner.
+
 ## 0.4.0
 
 - **Alle transportmidler:** tog, bane (T-bane), trikk, buss og båt.

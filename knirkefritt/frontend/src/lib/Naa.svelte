@@ -53,6 +53,7 @@
 
   onMount(() => {
     oppdater();
+    hentStrekninger();
     const id = setInterval(() => document.visibilityState === 'visible' && oppdater(), OPPDATER_HVERT_MS);
     const tikk = setInterval(() => (naaTid = new Date()), 15_000);
     const synlig = () => document.visibilityState === 'visible' && oppdater();
@@ -77,15 +78,27 @@
     return 'Sist valgte strekning';
   }
 
-  // ---- sveip på overskriften for å snu retning ----
+  // ---- snu retning: knapp ved siden av navnet, eller sveip på navnet ----
+  let strekninger = $state([]);
+  let snur = $state(false);
+  const hentStrekninger = () =>
+    hentInnstillinger()
+      .then((i) => (strekninger = i.strekninger))
+      .catch(() => {});
+  const motsatt = $derived.by(() => {
+    const naa = strekninger.find((s) => s.id === data?.strekning.strekning);
+    return naa && strekninger.find((s) => s.fra === naa.til && s.til === naa.fra);
+  });
+
   let sveipStart = null;
   async function snuRetning() {
-    const innst = await hentInnstillinger();
-    const naa = innst.strekninger.find((s) => s.id === data?.strekning.strekning);
-    const motsatt = naa && innst.strekninger.find((s) => s.fra === naa.til && s.til === naa.fra);
-    if (motsatt) {
+    if (!motsatt || snur) return;
+    snur = true;
+    try {
       await velgStrekning(motsatt.id);
       await oppdater();
+    } finally {
+      snur = false;
     }
   }
 
@@ -128,6 +141,12 @@
     <span class="navn">{data?.strekning.navn ?? 'Knirkefritt'}</span>
     <Ikon navn="ned" str={20} />
   </button>
+  {#if motsatt}
+    <button class="snu" class:snur onclick={snuRetning} aria-label="Snu retning: {motsatt.fra_navn} → {motsatt.til_navn}">
+      <Ikon navn="snu" str={18} />
+    </button>
+  {/if}
+  <span class="fyll"></span>
   <button class="tema" onclick={() => tema.neste()} aria-label="Tema: {tema.info.navn}. Trykk for å bytte.">
     <Ikon navn={tema.info.ikon} str={20} />
   </button>
@@ -180,7 +199,7 @@
 {/if}
 
 {#if arkApent}
-  <StrekningsArk aktiv={data?.strekning} lukk={() => (arkApent = false)} valgt={oppdater} />
+  <StrekningsArk aktiv={data?.strekning} lukk={() => (arkApent = false)} valgt={() => (oppdater(), hentStrekninger())} />
 {/if}
 
 <style>
@@ -208,8 +227,32 @@
   header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    gap: 4px;
+  }
+  .fyll {
+    flex: 1;
+  }
+  .snu {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    flex: none;
+    border: 0;
+    border-radius: 50%;
+    background: var(--flate-2);
+    color: var(--fg);
+  }
+  .snu:active {
+    background: var(--linje);
+  }
+  .snu.snur :global(svg) {
+    animation: snu 0.4s ease;
+  }
+  @keyframes snu {
+    to {
+      transform: rotate(180deg);
+    }
   }
   .strekning {
     display: inline-flex;
@@ -225,6 +268,15 @@
     font-weight: 650;
     letter-spacing: -0.01em;
     text-align: left;
+    min-width: 0;
+  }
+  .navn {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .strekning :global(svg) {
+    flex: none;
   }
   .strekning:active,
   .tema:active {

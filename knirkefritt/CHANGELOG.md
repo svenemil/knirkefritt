@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.4.4
+
+- Statuslinjen bryter nå lang tekst over to linjer, slik at tidspunktet ikke blir kuttet. Før kunne for eksempel «Buss for tog · neste vanlige tog i morgen 05:35» bli kuttet på smale skjermer, og tittelen ble delt i to.
+
 ## 0.4.3
 
 - **Buss for tog på Nå-skjermen:** Før sto det «Ingen avganger» i rødt når det gikk buss for tog. Nå viser statuslinjen «Buss for tog» i gult, sammen med når neste vanlige tog går, for eksempel «neste vanlige tog i morgen 05:35». Har Entur en varseltekst, vises den under. Bussene i listen kommer i v0.5.

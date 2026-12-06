@@ -27,7 +27,7 @@ query Reiser($fra: String!, $til: String!, $antall: Int!, $tid: DateTime) {
         line { publicCode }
         serviceJourney { id }
         fromEstimatedCall {
-          aimedDepartureTime expectedDepartureTime realtime cancellation
+          aimedDepartureTime expectedDepartureTime realtime cancellation occupancyStatus
           quay { publicCode }
           destinationDisplay { frontText }
         }

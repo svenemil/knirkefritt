@@ -30,10 +30,15 @@
 
   /** Statuslinjen øverst: går morgenen uten knirk? */
   const status = $derived.by(() => {
+    const gaaTil = (a) => (gangtid ? `, gå ${klokke(a.gaa_senest)}` : '');
     const k = merking.knirkefri;
     if (k) {
-      const gaa = gangtid ? `, gå ${klokke(k.gaa_senest)}` : '';
-      return { type: 'knirkefritt', tittel: 'Knirkefritt', tekst: `ta ${klokke(k.planlagt_avgang)}${gaa}` };
+      const seter = k.belegg === 'faa_seter' ? ' · få seter' : '';
+      return { type: 'knirkefritt', tittel: 'Knirkefritt', tekst: `ta ${klokke(k.planlagt_avgang)}${gaaTil(k)}${seter}` };
+    }
+    const t = merking.trangt;
+    if (t) {
+      return { type: 'knirk', tittel: t.belegg === 'fullt' ? 'Fullt' : 'Ståplass', tekst: `ta ${klokke(t.planlagt_avgang)}${gaaTil(t)}` };
     }
     if (raskt) {
       return { type: 'knirk', tittel: 'Skynd deg', tekst: `ta ${klokke(raskt.planlagt_avgang)}, gå senest ${klokke(raskt.gaa_senest_rask)}` };

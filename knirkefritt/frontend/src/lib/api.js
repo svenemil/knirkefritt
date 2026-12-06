@@ -106,22 +106,26 @@ export function grupperPar(strekninger) {
 
 export const parNavn = (s) => `${s.fra_navn} ⇄ ${s.til_navn}`;
 
+export const TRANGT = new Set(['staaplass', 'fullt']);
+
 /**
- * Merker listen: hvilken avgang er knirkefri (den tidligste du rekker uten å løpe, og som ikke er innstilt),
- * og hvilke tidligere avganger rekker du bare hvis du skynder deg?
- * Gir `{ knirkefri, merke(a) }` der merke er 'knirkefritt', 'skynd', 'paa_vei' eller null.
+ * Merker listen. Knirkefri er den tidligste avgangen du rekker uten å løpe, som ikke er innstilt,
+ * og der du får sitteplass. Tidligere avganger merkes «skynd» (du må skynde deg) eller «staaplass».
+ * Gir `{ knirkefri, trangt, merke(a) }` der merke er 'knirkefritt', 'staaplass', 'skynd', 'paa_vei' eller null.
  */
 export function merkAvganger(liste, gangtid, naa = new Date()) {
-  const rolig = (a) => !a.innstilt && minutterTil(a.gaa_senest, naa) > 0;
-  const knirkefri = liste.find(rolig) ?? null;
+  const rekkesRolig = (a) => !a.innstilt && minutterTil(a.gaa_senest, naa) > 0;
+  const knirkefri = liste.find((a) => rekkesRolig(a) && !TRANGT.has(a.belegg)) ?? null;
+  const trangt = knirkefri ? null : (liste.find(rekkesRolig) ?? null); // bare ståplass igjen
   const merke = (a) => {
     if (a === knirkefri) return 'knirkefritt';
-    if (a.innstilt || !gangtid) return null;
+    if (a.innstilt) return null;
     if (knirkefri && a.planlagt_avgang > knirkefri.planlagt_avgang) return null;
     const g = gaaStatus(a, naa);
-    if (g.type === 'skynd' || g.type === 'naa') return 'skynd';
-    if (g.type === 'paa_vei') return 'paa_vei';
+    if (g.type === 'paa_vei') return gangtid ? 'paa_vei' : null;
+    if (TRANGT.has(a.belegg)) return 'staaplass';
+    if (gangtid && (g.type === 'skynd' || g.type === 'naa')) return 'skynd';
     return null;
   };
-  return { knirkefri, merke };
+  return { knirkefri, trangt, merke };
 }

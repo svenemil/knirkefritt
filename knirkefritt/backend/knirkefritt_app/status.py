@@ -8,6 +8,19 @@ from typing import Literal
 from pydantic import BaseModel
 
 Status = Literal["knirkefritt", "knirk", "innstilt"]
+Belegg = Literal["mye_plass", "faa_seter", "staaplass", "fullt"]
+
+# Entur/SIRI occupancyStatus → vårt belegg. noData og ukjente verdier blir None.
+BELEGG: dict[str, Belegg] = {
+    "empty": "mye_plass",
+    "manySeatsAvailable": "mye_plass",
+    "fewSeatsAvailable": "faa_seter",
+    "standingRoomOnly": "staaplass",
+    "crushedStandingRoomOnly": "staaplass",
+    "full": "fullt",
+    "notAcceptingPassengers": "fullt",
+}
+TRANGT: set[str] = {"staaplass", "fullt"}
 
 TITLER: dict[Status, str] = {
     "knirkefritt": "Knirkefritt",
@@ -41,6 +54,7 @@ class Avgang(BaseModel):
     meldinger: list[Melding]
     gaa_senest: datetime  # forventet avgang minus gangtid i vanlig tempo
     gaa_senest_rask: datetime  # forventet avgang minus gangtid når du skynder deg
+    belegg: Belegg | None = None  # der du går på; avgjør om du får sitteplass
 
     @property
     def tid(self) -> str:
@@ -123,6 +137,7 @@ def til_avgang(leg: dict, terskel_min: int, mine_avganger: list[str],
         min_avgang=planlagt.strftime("%H:%M") in mine_avganger,
         meldinger=meldinger,
         gaa_senest=forventet - timedelta(minutes=gangtid_min),
+        belegg=BELEGG.get(fra.get("occupancyStatus") or ""),
         gaa_senest_rask=forventet - timedelta(
             minutes=gangtid_min if gangtid_rask_min is None else gangtid_rask_min),
     )
@@ -160,12 +175,17 @@ def maa_skynde(a: Avgang, naa: datetime) -> bool:
     return a.gaa_senest <= _hel(naa)
 
 
+def _rekkes_rolig(a: Avgang, naa: datetime) -> bool:
+    return not a.innstilt and not maa_skynde(a, naa)
+
+
 def knirkefri(avganger: list[Avgang], naa: datetime) -> Avgang | None:
-    """Den tidligste avgangen du rekker uten å løpe, og som ikke er innstilt.
+    """Den tidligste avgangen du rekker uten å løpe, som ikke er innstilt, og der du får sitteplass.
 
     Litt forsinkelse gjør ikke morgenen knirkete: den vises i listen, men endrer ikke valget.
+    Ståplass gjør det: 30 minutter stående er en dårlig start på dagen.
     """
-    return next((a for a in avganger if not a.innstilt and not maa_skynde(a, naa)), None)
+    return next((a for a in avganger if _rekkes_rolig(a, naa) and a.belegg not in TRANGT), None)
 
 
 def skynd_deg(avganger: list[Avgang], naa: datetime) -> list[Avgang]:
@@ -177,11 +197,21 @@ def skynd_deg(avganger: list[Avgang], naa: datetime) -> list[Avgang]:
             and (rolig is None or a.planlagt_avgang < rolig.planlagt_avgang)]
 
 
+def staaplass(avganger: list[Avgang], naa: datetime) -> list[Avgang]:
+    """Avganger før den knirkefrie som du rekker (rolig eller ved å skynde deg), men med ståplass."""
+    rolig = knirkefri(avganger, naa)
+    hel = _hel(naa)
+    return [a for a in avganger
+            if not a.innstilt and a.belegg in TRANGT and a.gaa_senest_rask >= hel
+            and (rolig is None or a.planlagt_avgang < rolig.planlagt_avgang)]
+
+
 def del_opp(avganger: list[Avgang], naa: datetime, antall_senere: int = 4) -> tuple[list[Avgang], list[Avgang]]:
     """Deler avganger som ikke har gått i (hovedliste, senere), sortert etter avgangstid.
 
     Hovedlisten går til og med den knirkefrie avgangen, så alt før den vises med detaljer:
-    tog du er på vei til, tog du må skynde deg til og innstilte tog. Senere vises kompakt.
+    tog du er på vei til, tog du må skynde deg til, tog med ståplass og innstilte tog.
+    Senere vises kompakt.
     """
     alle = sorted(ikke_gaatt(avganger, naa), key=lambda a: a.planlagt_avgang)
     rolig = knirkefri(alle, naa)
@@ -191,21 +221,29 @@ def del_opp(avganger: list[Avgang], naa: datetime, antall_senere: int = 4) -> tu
     return alle[:i], alle[i:i + antall_senere]
 
 
+def _gaa_tekst(a: Avgang) -> str:
+    return f"Ta {a.tid}, gå {a.gaa_senest:%H:%M}" if a.gaa_senest != a.forventet_avgang else f"Ta {a.tid}"
+
+
 def lag_dom(avganger: list[Avgang], naa: datetime) -> Dom:
     """Samlet vurdering: går morgenen din uten knirk?
 
-    - knirkefritt: det finnes et tog du rekker uten å løpe
-    - knirk: du rekker bare et tog hvis du skynder deg
+    - knirkefritt: det finnes et tog du rekker uten å løpe og får sitteplass på («få seter» nevnes)
+    - knirk: bare tog med ståplass, eller tog du må skynde deg til
     - innstilt: ingen tog du rekker
     """
     alle = ikke_gaatt(avganger, naa)
     rolig = knirkefri(alle, naa)
-    raske = skynd_deg(alle, naa)
     if rolig:
-        tekst = f"Ta {rolig.tid}, gå {rolig.gaa_senest:%H:%M}" if rolig.gaa_senest != rolig.forventet_avgang \
-            else f"Ta {rolig.tid}"
+        tekst = _gaa_tekst(rolig) + (" · få seter" if rolig.belegg == "faa_seter" else "")
         return Dom(status="knirkefritt", tittel=TITLER["knirkefritt"], anbefalt=rolig.tid, undertekst=tekst,
                    gaa_senest=f"{rolig.gaa_senest:%H:%M}", gaa_senest_rask=f"{rolig.gaa_senest_rask:%H:%M}")
+    trangt = next((a for a in alle if _rekkes_rolig(a, naa)), None)
+    if trangt:
+        return Dom(status="knirk", tittel="Fullt" if trangt.belegg == "fullt" else "Ståplass",
+                   anbefalt=trangt.tid, undertekst=_gaa_tekst(trangt),
+                   gaa_senest=f"{trangt.gaa_senest:%H:%M}", gaa_senest_rask=f"{trangt.gaa_senest_rask:%H:%M}")
+    raske = skynd_deg(alle, naa)
     if raske:
         a = raske[0]
         return Dom(status="knirk", tittel="Skynd deg", anbefalt=a.tid,

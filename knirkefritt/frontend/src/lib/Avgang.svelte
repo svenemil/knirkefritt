@@ -1,10 +1,12 @@
 <script>
   import Ikon from './Ikon.svelte';
+  import Belegg from './Belegg.svelte';
   import { klokke, gaaStatus, gaaTekst } from './api.js';
 
   let { a, kompakt = false, gangtid = 0, naa = new Date(), merke = null } = $props();
 
-  const MERKE = { knirkefritt: 'Knirkefritt', skynd: 'Skynd deg' };
+  const MERKE = { knirkefritt: 'Knirkefritt', skynd: 'Skynd deg', staaplass: 'Ståplass' };
+  const merkeTekst = $derived(merke === 'staaplass' && a.belegg === 'fullt' ? 'Fullt' : MERKE[merke]);
 
   const IKON = { knirkefritt: 'ok', knirk: 'knirk', innstilt: 'innstilt' };
   const forsinket = $derived(a.forsinkelse_min > 0 && !a.innstilt);
@@ -28,7 +30,8 @@
     <div class="status">
       <span class="ikon"><Ikon navn={IKON[a.status]} str={kompakt ? 16 : 18} /></span>
       <span>{tekst}</span>
-      {#if merke && MERKE[merke]}<span class="merke">{MERKE[merke]}</span>{/if}
+      {#if merkeTekst}<span class="merke">{merkeTekst}</span>{/if}
+      {#if kompakt && a.belegg}<span class="belegg-liten"><Belegg belegg={a.belegg} /></span>{/if}
       {#if kompakt && gaa}
         <span class="gaa-liten {gaa.type}">{gaa.type === 'rolig' ? `gå ${gaa.tid}` : gaa.type === 'paa_vei' ? `går om ${gaa.om} min` : 'skynd deg'}</span>
       {/if}
@@ -39,7 +42,10 @@
       </div>
     {/if}
     {#if !kompakt}
-      <div class="detaljer">{a.innstilt && a.meldinger[0] ? `${detaljer} · ${a.meldinger[0].tittel}` : detaljer}</div>
+      <div class="detaljer">
+        {a.innstilt && a.meldinger[0] ? `${detaljer} · ${a.meldinger[0].tittel}` : detaljer}
+        {#if a.belegg && !a.innstilt}· <Belegg belegg={a.belegg} />{/if}
+      </div>
     {/if}
   </div>
 </li>
@@ -139,6 +145,13 @@
   .gaa-liten.skynd {
     color: var(--warn);
   }
+  .belegg-liten {
+    display: inline-flex;
+    margin-left: auto;
+  }
+  .belegg-liten + .gaa-liten {
+    margin-left: 10px;
+  }
   .gaa-liten {
     margin-left: auto;
     color: var(--dempet);
@@ -159,6 +172,7 @@
   /* Merkede rader fyller hele bredden i kortet, med farget kant til venstre */
   .m-knirkefritt,
   .m-skynd,
+  .m-staaplass,
   .m-paa_vei,
   .avgang.innstilt:not(.kompakt) {
     margin: 0 -16px;
@@ -182,6 +196,11 @@
     border-left-color: var(--warn);
     background: var(--warn-bg);
   }
+  .m-staaplass {
+    border-left-color: var(--warn);
+    background: var(--warn-bg);
+  }
+  .m-staaplass .merke,
   .m-skynd .merke {
     background: var(--warn);
     color: var(--bg);

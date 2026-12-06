@@ -1,7 +1,8 @@
 from knirkefritt_app.status import del_opp, knirkefri, lag_dom, skynd_deg, til_avgang
 
 
-def leg(avgang: str, forventet: str | None = None, innstilt: bool = False, situasjoner=None) -> dict:
+def leg(avgang: str, forventet: str | None = None, innstilt: bool = False, situasjoner=None,
+        belegg: str | None = None) -> dict:
     dato = "2026-12-08T"
     return {
         "mode": "rail",
@@ -10,7 +11,7 @@ def leg(avgang: str, forventet: str | None = None, innstilt: bool = False, situa
         "fromEstimatedCall": {
             "aimedDepartureTime": f"{dato}{avgang}:00+01:00",
             "expectedDepartureTime": f"{dato}{forventet or avgang}:00+01:00",
-            "realtime": True, "cancellation": innstilt,
+            "realtime": True, "cancellation": innstilt, "occupancyStatus": belegg,
             "quay": {"publicCode": "2"}, "destinationDisplay": {"frontText": "Dal"},
         },
         "toEstimatedCall": {
@@ -191,3 +192,42 @@ def test_paa_vei_er_tomt_naar_du_rekker_toget():
     a = til_avgang(leg("08:08"), 3, MINE, 18, 11)
     assert paa_vei([a], KL("07:57")) is None   # siste minutt: «Gå nå!», ikke «på vei»
     assert paa_vei([a], KL("07:58")) is a
+
+
+# ---------- belegg: ståplass er knirk ----------
+
+def tog_b(*tider, gangtid=18, rask=11):
+    """tog_b(("08:08", "standingRoomOnly"), "08:23") → avganger med belegg der du går på."""
+    return [til_avgang(leg(t[0], belegg=t[1]) if isinstance(t, tuple) else leg(t), 3, MINE, gangtid, rask)
+            for t in tider]
+
+
+def test_belegg_fra_entur():
+    a, b, c, d = tog_b(("08:08", "manySeatsAvailable"), ("08:23", "fewSeatsAvailable"),
+                       ("08:38", "crushedStandingRoomOnly"), ("08:53", "noData"))
+    assert [x.belegg for x in (a, b, c, d)] == ["mye_plass", "faa_seter", "staaplass", None]
+
+
+def test_staaplass_er_ikke_knirkefritt():
+    alle = tog_b(("08:08", "standingRoomOnly"), ("08:23", "manySeatsAvailable"))
+    naa = KL("07:40")
+    dom = lag_dom(alle, naa)
+    assert (dom.status, dom.anbefalt) == ("knirkefritt", "08:23")
+    from knirkefritt_app.status import staaplass
+    assert [a.tid for a in staaplass(alle, naa)] == ["08:08"]
+    hoved, _ = del_opp(alle, naa)
+    assert [a.tid for a in hoved] == ["08:08", "08:23"]      # ståplass-toget vises før det grønne
+
+
+def test_faa_seter_er_knirkefritt_men_nevnes():
+    dom = lag_dom(tog_b(("08:08", "fewSeatsAvailable")), KL("07:40"))
+    assert (dom.status, dom.undertekst) == ("knirkefritt", "Ta 08:08, gå 07:50 · få seter")
+
+
+def test_bare_staaplass_igjen_gir_knirk():
+    dom = lag_dom(tog_b(("08:08", "full")), KL("07:40"))
+    assert (dom.status, dom.tittel, dom.anbefalt) == ("knirk", "Fullt", "08:08")
+
+
+def test_uten_beleggsdata_er_alt_som_for():
+    assert lag_dom(tog_b("08:08"), KL("07:40")).anbefalt == "08:08"

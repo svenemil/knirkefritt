@@ -143,16 +143,33 @@ Avgangene står sortert etter avgangstid. Fargen viser hvordan **morgenen din** 
 |---|---|---|
 | Grønn, **KNIRKEFRITT** | Den tidligste avgangen du rekker uten å løpe, og som ikke er innstilt | 08:38 · «Gå 08:20 · om 14 min» |
 | Gul, **SKYND DEG** | Et tidligere tog du rekker hvis du skynder deg | 08:23 · «Gå 08:12 · om 6 min» |
+| Oransje, **STÅPLASS** | Et tidligere tog du rekker, men med ståplass eller fullt der du går på | 08:08 · «Gå 07:50 · om 10 min» |
 | Blå kant | For sent å gå hjemmefra, men toget har ikke gått. Blir stående til det går. | 08:08 · «Toget går om 2 min» |
 | Nedtonet | Innstilt | 08:08 · Innstilt |
 
 Avganger etter den grønne vises kompakt under **Senere**.
+
+Grønn krever sitteplass: 30 minutter stående er ikke en knirkefri morgen. Toget med ståplass blir likevel stående i listen, så du kan ta det hvis du må rekke noe.
+
+### Belegg
+
+Tre små personer viser hvor fullt toget er der du går på. Dataene er Vy sin prognose, via Entur.
+
+| Ikon | Betyr |
+|---|---|
+| ● ○ ○ | Mye plass |
+| ● ● ○ (oransje) | Få seter. Står også i statuslinjen: «· få seter» |
+| ● ● ● (rød) | Ståplass eller fullt |
+
+Mangler data, vises ikke ikonet.
 
 Litt forsinkelse gjør ikke morgenen knirkete. Et tog som er 3 minutter forsinket kan være grønt, og forsinkelsen vises med ⚠ og ny tid på samme rad.
 
 Øverst står én statuslinje:
 
 - **● Knirkefritt · ta 08:38, gå 08:20**: det finnes et tog du rekker rolig
+- **● Knirkefritt · ta 08:08, gå 07:50 · få seter**: som over, men det er få ledige seter
+- **● Ståplass · ta 08:08, gå 07:50**: togene du rekker rolig har bare ståplass
 - **● Skynd deg · ta 08:23, gå senest 08:12**: du rekker bare et tog hvis du skynder deg
 - **● Ingen tog du rekker**: alt du rekker er innstilt
 
@@ -186,7 +203,14 @@ Gangtiden setter du under **Innstillinger → Strekninger**, både i vanlig temp
             "innstilt": false, "status": "knirk", "spor": "2"}
 ```
 
-- Hver avgang i `avganger` har `knirkefri: true/false`.
+- `belegg` er belegget på den anbefalte avgangen: `mye_plass`, `faa_seter`, `staaplass`, `fullt` eller `null`.
+- `staaplass_alternativ` er et tidligere tog med ståplass, ellers `null`:
+
+```json
+"staaplass_alternativ": {"tid": "08:08", "gaa_senest": "2026-12-08T07:50:00+01:00", "fremme": "08:41", "belegg": "staaplass"}
+```
+
+- Hver avgang i `avganger` har `knirkefri: true/false` og `belegg`.
 
 ### Varsel når det er tid for å gå
 
@@ -217,8 +241,8 @@ Navnet på entiteten lages av sensornavnet, så sjekk under **Innstillinger → 
 
 | Status | Betyr |
 |---|---|
-| `knirkefritt` | Du rekker et tog uten å løpe |
-| `knirk` | Du rekker bare et tog hvis du skynder deg |
+| `knirkefritt` | Du rekker et tog uten å løpe, og får sitteplass |
+| `knirk` | Du rekker bare et tog hvis du skynder deg, eller bare tog med ståplass |
 | `innstilt` | Ingen tog du rekker går |
 
 Hver avgang har sin egen `status`, som gjelder selve toget:

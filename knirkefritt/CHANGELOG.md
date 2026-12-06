@@ -1,5 +1,13 @@
 # Endringslogg
 
+## 0.3.2
+
+- **Belegg.** Hver avgang viser hvor fullt toget er der du går på, med tre små personer: én fylt betyr mye plass, to betyr få seter, tre betyr ståplass. Dataene er Vy sin prognose, hentet fra Entur.
+- **Ståplass er knirk.** Et tog med ståplass eller fullt blir ikke grønt. Det får et oransje merke, STÅPLASS, og det neste toget med sitteplass blir KNIRKEFRITT. Du ser begge, så du kan ta det fulle toget hvis du må rekke noe.
+- **Få seter** står i statuslinjen: «● Knirkefritt · ta 08:08, gå 07:50 · få seter».
+- Er det bare ståplass igjen, viser statuslinjen «● Ståplass · ta 08:08, gå 07:50».
+- Home Assistant: nye felt `belegg` og `staaplass_alternativ`, og `belegg` på hver avgang.
+
 ## 0.3.1
 
 - Pila mellom stasjonene på Nå-siden er nå en knapp: «Brakerøya ⇄ Oslo S». Trykk på den for å snu retningen. Trykk på et stasjonsnavn for å velge strekning, eller sveip på navnet som før. Pila er bare en knapp når strekningen finnes i begge retninger.

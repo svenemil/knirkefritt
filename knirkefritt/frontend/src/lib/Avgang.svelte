@@ -3,7 +3,7 @@
   import Belegg from './Belegg.svelte';
   import { klokke, gaaStatus, gaaTekst } from './api.js';
 
-  let { a, kompakt = false, gangtid = 0, naa = new Date(), merke = null } = $props();
+  let { a, kompakt = false, ofte = false, transport = 'rail', gangtid = 0, naa = new Date(), merke = null } = $props();
 
   const MERKE = { knirkefritt: 'Knirkefritt', skynd: 'Skynd deg', staaplass: 'Ståplass' };
   const merkeTekst = $derived(merke === 'staaplass' && a.belegg === 'fullt' ? 'Fullt' : MERKE[merke]);
@@ -13,14 +13,29 @@
   const tekst = $derived(
     a.grunner.length ? a.grunner.join(' · ') : a.forsinkelse_min > 0 ? `+${a.forsinkelse_min} min` : 'I rute',
   );
+  // Tog: «R13». Andre: «4 Vestli via Majorstuen», siden flere linjer deler spor.
+  const linje = $derived(transport === 'rail' || !a.retning ? a.linje : `${a.linje ?? ''} ${a.retning}`.trim());
   const gaa = $derived(gangtid && !a.innstilt ? gaaStatus(a, naa) : null);
   const detaljer = $derived(
-    [a.spor && `Spor ${a.spor}`, a.linje, !a.innstilt && `fremme ${klokke(a.forventet_ankomst)}`]
+    [a.spor && `Spor ${a.spor}`, linje, !a.innstilt && `fremme ${klokke(a.forventet_ankomst)}`]
       .filter(Boolean)
       .join(' · '),
   );
 </script>
 
+{#if ofte}
+  <li class="avgang ofte {a.status} {merke ? `m-${merke}` : ''}">
+    <span class="tid planlagt" class:strek={a.innstilt}>{klokke(a.planlagt_avgang)}</span>
+    <span class="linje">{linje}</span>
+    <span class="status">
+      <span class="ikon"><Ikon navn={IKON[a.status]} str={16} /></span>
+      {#if a.status !== 'knirkefritt'}<span>{a.innstilt ? 'Innstilt' : tekst}</span>{/if}
+    </span>
+    {#if gaa}
+      <span class="gaa-liten {gaa.type}">{gaa.type === 'rolig' ? `gå ${gaa.tid}` : gaa.type === 'paa_vei' ? `om ${gaa.om} min` : 'skynd deg'}</span>
+    {/if}
+  </li>
+{:else}
 <li class="avgang {a.status} {merke ? `m-${merke}` : ''}" class:kompakt>
   <div class="tid">
     <span class="planlagt" class:strek={a.innstilt || forsinket}>{klokke(a.planlagt_avgang)}</span>
@@ -49,6 +64,7 @@
     {/if}
   </div>
 </li>
+{/if}
 
 <style>
   .avgang {
@@ -144,6 +160,41 @@
   .gaa.naa,
   .gaa-liten.skynd {
     color: var(--warn);
+  }
+  .ofte {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+  }
+  .ofte .tid {
+    min-width: 48px;
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .ofte .linje {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ofte .status {
+    flex: none;
+    font-size: 14px;
+  }
+  .ofte .gaa-liten {
+    margin-left: 0;
+    min-width: 64px;
+    text-align: right;
+  }
+  .ofte.m-knirkefritt {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+  .ofte.m-knirkefritt .gaa-liten {
+    color: var(--ok);
+    font-weight: 600;
   }
   .belegg-liten {
     display: inline-flex;

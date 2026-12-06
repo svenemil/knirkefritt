@@ -1,5 +1,17 @@
 # Endringslogg
 
+## 0.4.0
+
+- **Alle transportmidler:** tog, bane (T-bane), trikk, buss og båt.
+  - Søket finner alle holdeplasser og viser hva som stopper der, for eksempel «Majorstuen · bane trikk buss».
+  - Går flere transportmidler direkte mellom to holdeplasser, velger du ett når du legger til strekningen.
+  - Merkelapper med korte navn i farger: tog, bane, trikk, buss og båt.
+- **Går ofte:** Går det en avgang minst hvert 10. minutt, viser appen en enklere liste med linje og retning, for eksempel «4 Vestli via Majorstuen». Statuslinjen sier «hvert 2. min · gå når du vil». Grensen endrer du under Innstillinger, og 0 slår funksjonen av.
+- Linje og retning vises på avgangene for andre transportmidler enn tog.
+- Lange holdeplassnavn i overskriften får mindre skrift i stedet for å kuttes.
+- Bytter du underveis, legger du inn hver del som en egen strekning.
+- Home Assistant: nye felt `transportmiddel` og `intervall_min`.
+
 ## 0.3.2
 
 - **Belegg.** Hver avgang viser hvor fullt toget er der du går på, med tre små personer: én fylt betyr mye plass, to betyr få seter, tre betyr ståplass. Dataene er Vy sin prognose, hentet fra Entur.

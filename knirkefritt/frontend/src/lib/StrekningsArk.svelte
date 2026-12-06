@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import Ikon from './Ikon.svelte';
   import NyStrekning from './NyStrekning.svelte';
+  import Transport from './Transport.svelte';
   import { grupperPar, hentInnstillinger, hentOversikt, lagreInnstillinger, velgStrekning } from './api.js';
 
   let { aktiv, lukk, valgt } = $props();
@@ -36,6 +37,8 @@
   const par = $derived(innst ? grupperPar(innst.strekninger) : []);
   const favoritter = $derived(par.filter((p) => p.favoritt));
   const andre = $derived(par.filter((p) => !p.favoritt));
+  // Merkelapp for transportmiddel vises bare når du har strekninger med flere ulike transportmidler
+  const flereTyper = $derived(new Set(par.map((p) => p.transport)).size > 1);
 
   const navn = (s) => `${s.fra_navn} → ${s.til_navn}`;
   const parNavn = (p) => {
@@ -121,7 +124,12 @@
               </span>
               <span class="tekst">
                 <strong>{erValgt(p) ? navn(retning(p)) : parNavn(p)}</strong>
-                {#if o?.anbefalt}<small>Neste: {o.anbefalt}</small>{/if}
+                {#if flereTyper || o?.anbefalt}
+                  <small>
+                    {#if flereTyper}<Transport transport={p.transport} />{/if}
+                    {#if o?.anbefalt}Neste: {o.anbefalt}{/if}
+                  </small>
+                {/if}
               </span>
               {#if erValgt(p)}<Ikon navn="hake" />{/if}
             </button>
@@ -143,7 +151,10 @@
           {#each andre as p (p.par)}
             <li>
               <button class="valg" class:valgt={erValgt(p)} onclick={() => velg(retning(p).id)}>
-                <span class="tekst"><strong>{erValgt(p) ? navn(retning(p)) : parNavn(p)}</strong></span>
+                <span class="tekst">
+                  <strong>{erValgt(p) ? navn(retning(p)) : parNavn(p)}</strong>
+                  {#if flereTyper}<small><Transport transport={p.transport} /></small>{/if}
+                </span>
                 {#if erValgt(p)}<Ikon navn="hake" />{/if}
               </button>
               <button class="stjerne" onclick={() => veksleFavoritt(p)} aria-label="Gjør {parNavn(p)} til favoritt">

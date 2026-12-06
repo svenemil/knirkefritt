@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import Ikon from './Ikon.svelte';
   import Avgang from './Avgang.svelte';
+  import Transport from './Transport.svelte';
   import StrekningsArk from './StrekningsArk.svelte';
   import { hentNaa, lagretNaa, klokke, minutterTil, merkAvganger, hentInnstillinger, velgStrekning } from './api.js';
   import { tema } from './tema.svelte.js';
@@ -34,6 +35,11 @@
     const k = merking.knirkefri;
     if (k) {
       const seter = k.belegg === 'faa_seter' ? ' · få seter' : '';
+      if (data.ofte) {
+        // Går ofte: ikke vits å velge avgang, bare gå
+        const n = data.intervall_min;
+        return { type: 'knirkefritt', tittel: 'Knirkefritt', tekst: `${n <= 1 ? 'går hvert minutt' : `hvert ${n}. min`}${gangtid ? ' · gå når du vil' : ''}${seter}` };
+      }
       return { type: 'knirkefritt', tittel: 'Knirkefritt', tekst: `ta ${klokke(k.planlagt_avgang)}${gaaTil(k)}${seter}` };
     }
     const t = merking.trangt;
@@ -130,6 +136,7 @@
 <header>
   <div
     class="tittel"
+    class:lang={aktivS && (aktivS.fra_navn + aktivS.til_navn).length > 18}
     ontouchstart={(e) => (sveipStart = e.touches[0].clientX)}
     ontouchend={(e) => {
       if (sveipStart !== null && Math.abs(e.changedTouches[0].clientX - sveipStart) > 70) {
@@ -162,16 +169,32 @@
     <Ikon navn={tema.info.ikon} str={20} />
   </button>
 </header>
-<p class="modus">{modusTekst(data?.strekning)}</p>
+<p class="modus">
+  {#if data?.strekning.transport && data.strekning.transport !== 'rail'}<Transport transport={data.strekning.transport} />{/if}
+  {modusTekst(data?.strekning)}
+</p>
 
 {#if data}
   <p class="status {status.type}" aria-live="polite">
     <span class="prikk"></span><b>{status.tittel}</b>{#if status.tekst}<span>· {status.tekst}</span>{/if}
   </p>
 
+  {#if data.ofte}
+    {#each data.meldinger as m (m.id)}
+      <details class="kort melding" class:hendelse={m.hendelse}>
+        <summary><Ikon navn="info" str={18} /><span>{m.tittel}</span></summary>
+        {#if m.tekst}<p>{m.tekst}</p>{/if}
+      </details>
+    {/each}
+    <ul class="kort liste">
+      {#each synlige.slice(0, 6) as a (a.id)}
+        <Avgang {a} ofte transport={data.strekning.transport} {gangtid} naa={naaTid} merke={merking.merke(a)} />
+      {/each}
+    </ul>
+  {:else}
   <ul class="kort liste">
     {#each synlige.slice(0, skille) as a (a.id)}
-      <Avgang {a} {gangtid} naa={naaTid} merke={merking.merke(a)} />
+      <Avgang {a} transport={data.strekning.transport} {gangtid} naa={naaTid} merke={merking.merke(a)} />
     {/each}
   </ul>
 
@@ -186,9 +209,11 @@
     <h2>Senere</h2>
     <ul class="kort liste">
       {#each synlige.slice(skille) as a (a.id)}
-        <Avgang {a} kompakt {gangtid} naa={naaTid} />
+        <Avgang {a} kompakt transport={data.strekning.transport} {gangtid} naa={naaTid} />
       {/each}
     </ul>
+  {/if}
+
   {/if}
 
   <p class="oppdatert">
@@ -264,6 +289,9 @@
     letter-spacing: -0.01em;
     text-align: left;
   }
+  .lang .del {
+    font-size: 17px;
+  }
   .del :global(svg) {
     flex: none;
   }
@@ -309,6 +337,9 @@
     color: var(--dempet);
   }
   .modus {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     margin: 0 0 16px;
     color: var(--dempet);
     font-size: 14px;

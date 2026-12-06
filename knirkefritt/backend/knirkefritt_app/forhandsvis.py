@@ -34,3 +34,17 @@ def oppsummer(legs: list[dict]) -> dict:
         "reisetid_min": round(median(reisetider)),
         "neste": [a.strftime("%H:%M") for a in avganger[:3]],
     }
+
+
+def oppsummer_per_modus(legs: list[dict]) -> dict:
+    """Som `oppsummer`, men én oppsummering per transportmiddel, det som går oftest først.
+
+    Eksempel: {"direkte": True, "transporter": [{"transport": "metro", "linjer": ["1", "2", "3", "4", "5"],
+               "intervall_min": 3, ...}, {"transport": "tram", ...}]}
+    """
+    grupper: dict[str, list[dict]] = {}
+    for leg in legs:
+        grupper.setdefault(leg["mode"], []).append(leg)
+    transporter = [{"transport": m, **oppsummer(g)} for m, g in grupper.items()]
+    transporter.sort(key=lambda o: (o["intervall_min"] or 999, o["reisetid_min"] or 999))
+    return {"direkte": bool(transporter), "transporter": transporter}

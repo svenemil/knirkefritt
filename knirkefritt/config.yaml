@@ -1,7 +1,7 @@
 name: Knirkefritt
-version: "0.3.2"
+version: "0.4.0"
 slug: knirkefritt
-description: Går toget mitt som det skal i dag? Sanntid fra Entur, rett i Home Assistant.
+description: Går morgenen min uten knirk? Sanntid for tog, bane, trikk, buss og båt fra Entur, rett i Home Assistant.
 url: https://github.com/svenemil/knirkefritt
 arch:
   - aarch64

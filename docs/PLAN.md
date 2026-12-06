@@ -172,7 +172,7 @@ automation:
           message: "Ta {{ states('sensor.knirkefritt_anbefalt_avgang') }}."
 ```
 
-En ferdig **blueprint** følger med i v0.5.
+En ferdig **blueprint** følger med i v0.7.
 
 ## Veikart
 
@@ -181,9 +181,10 @@ En ferdig **blueprint** følger med i v0.5.
 | **v0.1** ✅ | Entur: de neste to avgangene, begge retninger | «Nå»-skjermen, strekningsvelger, pendlerprofil, tema, PWA | HA-tillegg med ingress og port 8099, REST-endepunkt |
 | **v0.2** ✅ | Søk etter stasjoner, sjekk av direkte tog | Legge til, slette og velge favoritter blant strekningene | Sensorene følger den aktive strekningen |
 | **v0.3** ✅ | Knirkefri avgang: tidligste tog du rekker uten å løpe | Én sortert liste med farger og en kort statuslinje | `status` gjelder morgenen din, `skynd_alternativ` |
-| **v0.4** | Lagrer observasjoner og regner ut punktlighet | Statistikkskjermen | Punktlighet i `/api/ha` |
-| **v0.5** | Entur SX-avvik og Bane NOR | Avviksmeldinger med årsak | MQTT Discovery når broker finnes |
-| **v0.6** | Togsett (antall sett, redusert tog) | Togsett i listen | Attributter for togsett, blueprint for varsler |
+| **v0.4** ✅ | Alle transportmidler: tog, bane, trikk, buss og båt | Merkelapper, enklere visning når det går ofte | `transportmiddel`, `intervall_min` |
+| **v0.5** | Lagrer observasjoner og regner ut punktlighet | Statistikkskjermen | Punktlighet i `/api/ha` |
+| **v0.6** | Entur SX-avvik og Bane NOR | Avviksmeldinger med årsak | MQTT Discovery når broker finnes |
+| **v0.7** | Togsett (antall sett, redusert tog) | Togsett i listen | Attributter for togsett, blueprint for varsler |
 
 ## v0.1: ferdig
 
@@ -191,7 +192,7 @@ En ferdig **blueprint** følger med i v0.5.
 - NSR-ID-er: Brakerøya stasjon `NSR:StopPlace:58830`, Oslo S `NSR:StopPlace:59872`. Toget er R13 fra spor 2.
 - API: `/api/naa`, `/api/aktiv-strekning` (GET/POST), `/api/innstillinger` (GET/PUT), `/api/ha`.
 - PWA: «Nå»-skjermen, arket for å velge strekning (også ved sveip), pendlerprofil, tema (auto/lys/mørk) og offline med siste kjente status.
-- I v0.1 hentes data når appen eller HA spør, og svaret mellomlagres i 30 sekunder. Fast innhenting kommer i v0.4, sammen med lagring.
+- I v0.1 hentes data når appen eller HA spør, og svaret mellomlagres i 30 sekunder. Fast innhenting kommer i v0.5, sammen med lagring.
 
 ## v0.2: ferdig
 
@@ -213,7 +214,14 @@ En ferdig **blueprint** følger med i v0.5.
 - Ståplass og fullt gjør at toget ikke blir knirkefritt. Det vises med oransje merke, og neste tog med sitteplass blir grønt.
 - Togsett finnes ikke i Journey Planner (bare tognummer). Mulige kilder er Entur Scheduled stock API (beta) og Seatmap API, som krever avtale, og Bane NOR sin API-portal, som krever registrering. Må undersøkes.
 
-## Neste: v0.4
+## v0.4: ferdig
+
+- Hobbyapp for Home Assistant. Ingen Docker eller offentlig tjeneste foreløpig.
+- Alle transportmidler, men ingen overganger: én strekning er én direkte tur. Bytte legges inn som to strekninger.
+- Samme holdeplasser med ulike transportmidler blir ulike par (nøkkelen får «|metro» og lignende; tog beholder den gamle nøkkelen).
+- «Går ofte» er en global innstilling (`ofte_min`, standard 10). Pendlerprofilen har fortsatt to tidsvinduer.
+
+## Neste: v0.5
 
 1. Planlagt innhenting hvert minutt i rushtiden, og lagring av hver observasjon i SQLite.
 2. Beregne punktlighet per avgang og ukedag.

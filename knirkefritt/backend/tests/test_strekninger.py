@@ -107,3 +107,15 @@ def test_forhandsvisning_per_transportmiddel():
     svar = oppsummer_per_modus(tog + bane)
     assert [(t["transport"], t["intervall_min"]) for t in svar["transporter"]] == [("metro", 3), ("rail", None)]
     assert oppsummer_per_modus([]) == {"direkte": False, "transporter": []}
+
+
+def test_neste_hverdagsmorgen_hopper_over_helg():
+    from datetime import datetime
+    from knirkefritt_app.main import TZ, _dagnavn, _neste_hverdagsmorgener
+
+    soendag = datetime(2026, 12, 6, 22, 30, tzinfo=TZ)
+    mandag, uka_etter = _neste_hverdagsmorgener(soendag)
+    assert (mandag.isoformat(), uka_etter.day) == ("2026-12-07T07:00:00+01:00", 14)
+    assert _dagnavn(mandag) == "man. 7. des."
+    fredag = datetime(2026, 12, 11, 8, tzinfo=TZ)
+    assert _neste_hverdagsmorgener(fredag)[0].day == 14

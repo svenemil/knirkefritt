@@ -136,6 +136,21 @@ def kan_rekkes(avganger: list[Avgang], naa: datetime) -> list[Avgang]:
     return [a for a in avganger if a.gaa_senest_rask >= naa.replace(second=0, microsecond=0)]
 
 
+def ikke_gaatt(avganger: list[Avgang], naa: datetime) -> list[Avgang]:
+    """Avganger som ikke har gått fra perrongen ennå (etter forventet avgang).
+
+    Brukes for listen: er du allerede på vei, vil du følge med på toget helt til det går,
+    også om det blir forsinket eller innstilt mens du går.
+    """
+    return [a for a in avganger if a.forventet_avgang >= naa.replace(second=0, microsecond=0)]
+
+
+def paa_vei(avganger: list[Avgang], naa: datetime) -> Avgang | None:
+    """Første avgang det er for sent å gå hjemmefra til, men som ikke har gått ennå."""
+    hel = naa.replace(second=0, microsecond=0)
+    return next((a for a in avganger if a.gaa_senest_rask < hel <= a.forventet_avgang), None)
+
+
 def maa_skynde(a: Avgang, naa: datetime) -> bool:
     """Er det for sent å gå i vanlig tempo?
 
@@ -177,7 +192,15 @@ def velg_avganger(avganger: list[Avgang], antall: int = 2) -> tuple[list[Avgang]
     return hoved, senere[:4]
 
 
-def lag_dom(hoved: list[Avgang], gangtid_min: int = 0) -> Dom:
+def lag_dom(hoved: list[Avgang], gangtid_min: int = 0, naa: datetime | None = None,
+            senere: list[Avgang] | None = None) -> Dom:
+    """Samlet vurdering og anbefaling.
+
+    Med gangtid og `naa` anbefales bare tog du rekker hjemmefra. Tog du allerede er
+    på vei til (se `paa_vei`), vises i listen, men anbefales ikke.
+    """
+    if gangtid_min and naa is not None:
+        hoved = kan_rekkes(hoved + (senere or []), naa)[:2]
     if not hoved:
         return Dom(status="knirk", tittel="Ingen avganger", anbefalt=None,
                    undertekst="Fant ingen direkte tog akkurat nå")

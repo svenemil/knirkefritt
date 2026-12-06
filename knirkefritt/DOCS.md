@@ -161,6 +161,22 @@ I Home Assistant finner du det samme i `rolig_alternativ`, og `beskrivelse` blir
 }
 ```
 
+### På vei til stasjonen
+
+Når det er for sent å gå hjemmefra til et tog, forsvinner det ikke. Det blir stående til det har gått fra perrongen, slik at du kan følge med mens du går:
+
+```
+PÅ VEI?   08:08  08:13  +5 min      Går om 10 min · spor 2 · fremme 08:46
+GÅ ROLIG  08:38                     Gå 08:20 · om 17 min · fremme 09:11
+```
+
+I Home Assistant ligger dette i `paa_vei` (`null` når det ikke finnes noe slikt tog):
+
+```json
+"paa_vei": {"tid": "08:08", "forventet": "08:13", "gaar_om_min": 10, "forsinkelse_min": 5,
+            "innstilt": false, "status": "knirk", "spor": "2"}
+```
+
 `rolig_alternativ` er `null` når du har god tid, eller når det ikke finnes noe senere tog du rekker i vanlig tempo.
 - `sensor.knirkefritt_ga_senest` er et tidspunkt som du kan bruke direkte som trigger:
 

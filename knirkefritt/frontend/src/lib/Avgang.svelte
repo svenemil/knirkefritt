@@ -26,11 +26,11 @@
       <span>{tekst}</span>
       {#if a.min_avgang && !kompakt}<span class="din">Din</span>{/if}
       {#if kompakt && gaa}
-        <span class="gaa-liten {gaa.type}">{gaa.type === 'rolig' ? `gå ${gaa.tid}` : 'skynd deg'}</span>
+        <span class="gaa-liten {gaa.type}">{gaa.type === 'rolig' ? `gå ${gaa.tid}` : gaa.type === 'paa_vei' ? `går om ${gaa.om} min` : 'skynd deg'}</span>
       {/if}
     </div>
     {#if !kompakt && gaa}
-      <div class="gaa {gaa.type}" class:snart={gaa.type === 'rolig' && gaa.om <= 5}>{gaaTekst(gaa)}</div>
+      <div class="gaa {gaa.type}" class:snart={(gaa.type === 'rolig' && gaa.om <= 5) || gaa.type === 'paa_vei'}>{gaaTekst(gaa)}</div>
     {/if}
     {#if !kompakt}<div class="detaljer">{detaljer}</div>{/if}
   </div>

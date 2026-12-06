@@ -31,7 +31,8 @@ from .innstillinger import (
 )
 from .profil import AktivStrekning, aktiv_strekning, velg_strekning
 from .status import (
-    Avgang, Dom, Melding, kan_rekkes, lag_dom, maa_skynde, rolig_alternativ, til_avgang, velg_avganger,
+    Avgang, Dom, Melding, ikke_gaatt, lag_dom, maa_skynde, paa_vei, rolig_alternativ, til_avgang,
+    velg_avganger,
 )
 
 TZ = ZoneInfo("Europe/Oslo")
@@ -109,7 +110,7 @@ async def _hent_naa(request: Request, strekning_id: str | None) -> NaaSvar:
 
     alle = [til_avgang(leg, innst.terskel_forsinkelse_min, mine,
                        s.gangtid_min, s.gangtid_rask_min) for leg in legs]
-    hoved, senere = velg_avganger(kan_rekkes(alle, tid))
+    hoved, senere = velg_avganger(ikke_gaatt(alle, tid))
 
     meldinger: dict[str, Melding] = {}
     for a in hoved:
@@ -118,7 +119,7 @@ async def _hent_naa(request: Request, strekning_id: str | None) -> NaaSvar:
 
     return NaaSvar(
         strekning=_aktiv_svar(innst, aktiv),
-        dom=lag_dom(hoved, s.gangtid_min),
+        dom=lag_dom(hoved, s.gangtid_min, tid, senere),
         avganger=hoved,
         senere=senere,
         meldinger=list(meldinger.values()),
@@ -179,7 +180,8 @@ async def api_ha(request: Request):
         return JSONResponse(status_code=e.status_code, content={"status": "ukjent", "feil": e.detail})
 
     neste = svar.avganger[0] if svar.avganger else None
-    anbefalt = next((a for a in svar.avganger if a.tid == svar.dom.anbefalt), None)
+    anbefalt = next((a for a in svar.avganger + svar.senere if a.tid == svar.dom.anbefalt), None)
+    underveis = paa_vei(svar.avganger, svar.oppdatert) if svar.strekning.gangtid_min else None
     gangtid = bool(anbefalt and svar.strekning.gangtid_min)
     skynd = gangtid and maa_skynde(anbefalt, svar.oppdatert)
     rolig = rolig_alternativ(anbefalt, svar.avganger + svar.senere, svar.oppdatert) if gangtid else None
@@ -207,6 +209,15 @@ async def api_ha(request: Request):
         "gaa_senest_rask": anbefalt.gaa_senest_rask.isoformat() if anbefalt else None,
         "skynd_deg": skynd,
         "fremme": anbefalt.forventet_ankomst.strftime("%H:%M") if anbefalt else None,
+        "paa_vei": {
+            "tid": underveis.tid,
+            "forventet": underveis.forventet_avgang.strftime("%H:%M"),
+            "gaar_om_min": _min_til(underveis.forventet_avgang, svar.oppdatert),
+            "forsinkelse_min": underveis.forsinkelse_min,
+            "innstilt": underveis.innstilt,
+            "status": underveis.status,
+            "spor": underveis.spor,
+        } if underveis else None,
         "rolig_alternativ": {
             "tid": rolig.tid,
             "gaa_senest": rolig.gaa_senest.isoformat(),

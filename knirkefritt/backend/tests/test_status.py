@@ -138,3 +138,44 @@ def test_rolig_alternativ_hopper_over_innstilte():
             til_avgang(leg("08:38", innstilt=True), 3, MINE, 18, 11),
             til_avgang(leg("09:08"), 3, MINE, 18, 11)]
     assert rolig_alternativ(alle[0], alle, KL("07:53")).tid == "09:08"
+
+
+
+# ---------- på vei: toget blir stående til det har gått ----------
+
+def test_avgang_blir_staaende_til_toget_har_gaatt():
+    from knirkefritt_app.status import ikke_gaatt, paa_vei
+    alle = [til_avgang(leg(t), 3, MINE, 18, 11) for t in ["08:08", "08:38", "09:08"]]
+
+    # 08:00: for sent å gå hjemmefra til 08:08, men toget står fortsatt i listen
+    hoved, _ = velg_avganger(ikke_gaatt(alle, KL("08:00")))
+    assert [a.tid for a in hoved] == ["08:08", "08:38"]
+    assert paa_vei(hoved, KL("08:00")).tid == "08:08"
+
+    # Anbefalingen gjelder bare tog du rekker hjemmefra
+    assert lag_dom(hoved, 18, KL("08:00")).anbefalt == "08:38"
+
+    # Toget går 08:08, og fra 08:09 er det borte
+    assert [a.tid for a in ikke_gaatt(alle, KL("08:08"))][0] == "08:08"
+    assert [a.tid for a in ikke_gaatt(alle, KL("08:09"))][0] == "08:38"
+
+
+def test_forsinkelse_mens_du_gaar_holder_toget_synlig():
+    from knirkefritt_app.status import ikke_gaatt, paa_vei
+    a = til_avgang(leg("08:08", "08:13"), 3, MINE, 18, 11)   # 5 min forsinket
+    assert ikke_gaatt([a], KL("08:12")) == [a]
+    assert paa_vei([a], KL("08:12")) is a
+    assert a.grunner == ["+5 min"]
+
+
+def test_innstilt_mens_du_gaar_vises():
+    from knirkefritt_app.status import ikke_gaatt, paa_vei
+    a = til_avgang(leg("08:08", innstilt=True), 3, MINE, 18, 11)
+    assert paa_vei(ikke_gaatt([a], KL("08:00")), KL("08:00")).status == "innstilt"
+
+
+def test_paa_vei_er_tomt_naar_du_rekker_toget():
+    from knirkefritt_app.status import paa_vei
+    a = til_avgang(leg("08:08"), 3, MINE, 18, 11)
+    assert paa_vei([a], KL("07:57")) is None   # siste minutt: «Gå nå!», ikke «på vei»
+    assert paa_vei([a], KL("07:58")) is a

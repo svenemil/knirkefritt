@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.4.3
+
+- **Buss for tog på Nå-skjermen:** Før sto det «Ingen avganger» i rødt når det gikk buss for tog. Nå viser statuslinjen «Buss for tog» i gult, sammen med når neste tog går, for eksempel «neste tog i morgen 05:35». Har Entur en varseltekst, vises den under. Bussene i listen kommer i v0.5.
+
 ## 0.4.2
 
 - **Buss for tog:** «Ny strekning» avviste en vanlig togstrekning når det gikk buss for tog, for eksempel Sande–Oslo S under planlagt arbeid. Nå ser appen på neste hverdag, viser linjene og tidene derfra og forteller at det går buss for tog akkurat nå. Du kan lagre strekningen som vanlig.

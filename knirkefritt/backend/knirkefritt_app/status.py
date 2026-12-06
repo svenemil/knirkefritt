@@ -80,6 +80,15 @@ def _norsk(tekster: list[dict] | None) -> str | None:
     return tekster[0]["value"]
 
 
+def til_melding(s: dict) -> Melding | None:
+    """Entur-situasjon → Melding, eller None hvis den mangler tittel."""
+    tittel = _norsk(s.get("summary"))
+    if not tittel:
+        return None
+    return Melding(id=s.get("id") or tittel, tittel=tittel, tekst=_norsk(s.get("description")),
+                   hendelse=s.get("reportType") == "incident")
+
+
 def _minutter(fra: datetime, til: datetime) -> int:
     return round((til - fra).total_seconds() / 60)
 
@@ -96,16 +105,7 @@ def til_avgang(leg: dict, terskel_min: int, mine_avganger: list[str],
     forsinkelse_ank = max(0, _minutter(planlagt_ank, forventet_ank))
     innstilt = bool(fra.get("cancellation") or til.get("cancellation"))
 
-    meldinger = []
-    for s in leg.get("situations") or []:
-        tittel = _norsk(s.get("summary"))
-        if tittel:
-            meldinger.append(Melding(
-                id=s.get("id") or tittel,
-                tittel=tittel,
-                tekst=_norsk(s.get("description")),
-                hendelse=s.get("reportType") == "incident",
-            ))
+    meldinger = [m for s in leg.get("situations") or [] if (m := til_melding(s))]
 
     grunner: list[str] = []
     if innstilt:

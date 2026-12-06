@@ -119,3 +119,20 @@ def test_neste_hverdagsmorgen_hopper_over_helg():
     assert _dagnavn(mandag) == "man. 7. des."
     fredag = datetime(2026, 12, 11, 8, tzinfo=TZ)
     assert _neste_hverdagsmorgener(fredag)[0].day == 14
+
+
+def test_buss_for_tog_gir_neste_tog():
+    import asyncio
+    from datetime import datetime
+    from knirkefritt_app.innstillinger import Strekning
+    from knirkefritt_app.main import TZ, _buss_for_tog_dom
+
+    class Entur:
+        async def direkte_reiser(self, fra, til, antall, tid, modus):
+            if tid.day < 9:  # tog igjen fra onsdag
+                return []
+            return [{"fromEstimatedCall": {"aimedDepartureTime": "2026-12-09T05:35:00+01:00"}}]
+
+    s = Strekning(id="sande-oslo-s", fra="A", fra_navn="Sande", til="B", til_navn="Oslo S")
+    dom = asyncio.run(_buss_for_tog_dom(Entur(), s, datetime(2026, 12, 6, 22, 30, tzinfo=TZ)))
+    assert (dom.status, dom.tittel, dom.undertekst) == ("knirk", "Buss for tog", "neste tog ons. 05:35")

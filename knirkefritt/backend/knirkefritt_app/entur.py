@@ -7,8 +7,6 @@ from datetime import datetime
 
 import httpx
 
-from .status import _norsk
-
 URL = "https://api.entur.io/journey-planner/v3/graphql"
 GEOCODER = "https://api.entur.io/geocoder/v1/autocomplete"
 
@@ -93,30 +91,27 @@ class EnturKlient:
                 reiser.append(kjoring[0])
         return reiser
 
-    async def buss_for_tog(self, fra: str, til: str, tid: datetime | None = None) -> list[str] | None:
-        """Går det buss for tog på strekningen? None hvis ikke, ellers varslene (kan være tom).
-
-        Eksempel: ["Planlagt arbeid: Drammen–Stokke"]
-        """
+    async def buss_for_tog(self, fra: str, til: str, tid: datetime | None = None) -> list[dict] | None:
+        """Går det buss for tog på strekningen? None hvis ikke, ellers Entur-situasjonene (kan være tom)."""
         moduser_gql = "{transportMode: rail}, {transportMode: bus, transportSubModes: [railReplacementBus]}"
         moenstre = await self._reiser(fra, til, 6, tid, moduser_gql)
         legs = [leg for m in moenstre for leg in m["legs"]]
         if not any(leg.get("transportSubmode") == "railReplacementBus" for leg in legs):
             return None
-        varsler: list[str] = []
+        situasjoner: dict[str, dict] = {}
         for leg in legs:
             for sit in leg.get("situations") or []:
-                tekst = _norsk(sit.get("summary"))
-                if tekst and tekst not in varsler:
-                    varsler.append(tekst)
-        return varsler
+                situasjoner.setdefault(sit.get("id") or str(sit.get("summary")), sit)
+        return list(situasjoner.values())
 
     async def _reiser(self, fra: str, til: str, antall: int, tid: datetime | None,
                       moduser_gql: str) -> list[dict]:
         """Rå tripPatterns fra Entur, mellomlagret noen sekunder."""
         noekkel = (fra, til, antall, tid.isoformat() if tid else None, moduser_gql)
+        # Rutetider mange timer frem endrer seg sjelden: hold dem lenger
+        levetid = 600 if tid and (tid - datetime.now(tid.tzinfo)).total_seconds() > 3600 else self._cache_sekunder
         treff = self._cache.get(noekkel)
-        if treff and _time.monotonic() - treff[0] < self._cache_sekunder:
+        if treff and _time.monotonic() - treff[0] < levetid:
             return treff[1]
 
         variabler = {"fra": fra, "til": til, "antall": antall,

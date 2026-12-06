@@ -1,5 +1,20 @@
 # Endringslogg
 
+## 0.3.0
+
+- **Ny Nå-side.** Det store statuspanelet er erstattet av én statuslinje, for eksempel «● Knirkefritt · ta 08:38, gå 08:20».
+- Avgangene står i én liste, sortert etter avgangstid:
+  - **Grønn (KNIRKEFRITT):** den tidligste avgangen du rekker uten å løpe
+  - **Gul (SKYND DEG):** tidligere tog du rekker hvis du skynder deg
+  - **Blå kant:** toget du er på vei til, til det har gått
+  - **Nedtonet:** innstilte tog, med årsak
+- «Knirkefritt» betyr nå at morgenen din går uten knirk. Litt forsinkelse på toget vises med ⚠ i listen, men endrer ikke hvilket tog som er grønt.
+- «Mine avganger» styrer ikke lenger rekkefølgen på Nå-siden. Innstillingen beholdes og skal brukes i statistikken.
+- Home Assistant:
+  - `status` gjelder nå morgenen din: `knirkefritt`, `knirk` (bare skynd deg) eller `innstilt`.
+  - `rolig_alternativ` er erstattet av `skynd_alternativ`.
+  - Hver avgang har fått feltet `knirkefri`.
+
 ## 0.2.0
 
 - **Legg til strekninger.** Trykk på strekningsnavnet og velg «Legg til strekning». Søk opp to jernbanestasjoner, så sjekker appen at det går direkte tog, og viser linjer, hvor ofte de går og reisetiden. Motsatt retning legges til samtidig, med egen gangtid.

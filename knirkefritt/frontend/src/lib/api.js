@@ -105,3 +105,23 @@ export function grupperPar(strekninger) {
 }
 
 export const parNavn = (s) => `${s.fra_navn} ⇄ ${s.til_navn}`;
+
+/**
+ * Merker listen: hvilken avgang er knirkefri (den tidligste du rekker uten å løpe, og som ikke er innstilt),
+ * og hvilke tidligere avganger rekker du bare hvis du skynder deg?
+ * Gir `{ knirkefri, merke(a) }` der merke er 'knirkefritt', 'skynd', 'paa_vei' eller null.
+ */
+export function merkAvganger(liste, gangtid, naa = new Date()) {
+  const rolig = (a) => !a.innstilt && minutterTil(a.gaa_senest, naa) > 0;
+  const knirkefri = liste.find(rolig) ?? null;
+  const merke = (a) => {
+    if (a === knirkefri) return 'knirkefritt';
+    if (a.innstilt || !gangtid) return null;
+    if (knirkefri && a.planlagt_avgang > knirkefri.planlagt_avgang) return null;
+    const g = gaaStatus(a, naa);
+    if (g.type === 'skynd' || g.type === 'naa') return 'skynd';
+    if (g.type === 'paa_vei') return 'paa_vei';
+    return null;
+  };
+  return { knirkefri, merke };
+}

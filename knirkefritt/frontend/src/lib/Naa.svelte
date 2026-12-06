@@ -349,11 +349,10 @@
   }
 
   .status {
-    display: flex;
-    align-items: center;
-    gap: 6px;
+    /* Vanlig tekstflyt: lang tekst brytes som en setning, med prikken hengende foran */
     margin: 0;
-    padding: 12px 14px;
+    padding: 12px 14px 12px 32px;
+    text-indent: -18px;
     border-radius: 14px;
     background: var(--flate);
     box-shadow: var(--skygge);
@@ -361,16 +360,17 @@
   }
   .status b {
     color: var(--ok);
-  }
-  .status span:last-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .status span:last-child {
+    margin-left: 6px;
+  }
   .prikk {
+    display: inline-block;
     width: 10px;
     height: 10px;
-    flex: none;
+    margin-right: 8px;
+    vertical-align: 1px;
     border-radius: 50%;
     background: var(--ok);
   }

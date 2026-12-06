@@ -11,6 +11,7 @@
 - Lange holdeplassnavn i overskriften får mindre skrift i stedet for å kuttes.
 - Bytter du underveis, legger du inn hver del som en egen strekning.
 - Home Assistant: nye felt `transportmiddel` og `intervall_min`.
+- Statistikk-fanen sier nå at statistikken kommer i v0.5.
 
 ## 0.3.2
 

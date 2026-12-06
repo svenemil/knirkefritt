@@ -85,10 +85,8 @@
     hentInnstillinger()
       .then((i) => (strekninger = i.strekninger))
       .catch(() => {});
-  const motsatt = $derived.by(() => {
-    const naa = strekninger.find((s) => s.id === data?.strekning.strekning);
-    return naa && strekninger.find((s) => s.fra === naa.til && s.til === naa.fra);
-  });
+  const aktivS = $derived(strekninger.find((s) => s.id === data?.strekning.strekning));
+  const motsatt = $derived(aktivS && strekninger.find((s) => s.fra === aktivS.til && s.til === aktivS.fra));
 
   let sveipStart = null;
   async function snuRetning() {
@@ -125,9 +123,8 @@
 </div>
 
 <header>
-  <button
-    class="strekning"
-    onclick={() => (arkApent = true)}
+  <div
+    class="tittel"
     ontouchstart={(e) => (sveipStart = e.touches[0].clientX)}
     ontouchend={(e) => {
       if (sveipStart !== null && Math.abs(e.changedTouches[0].clientX - sveipStart) > 70) {
@@ -136,16 +133,25 @@
       }
       sveipStart = null;
     }}
-    aria-haspopup="dialog"
   >
-    <span class="navn">{data?.strekning.navn ?? 'Knirkefritt'}</span>
-    <Ikon navn="ned" str={20} />
-  </button>
-  {#if motsatt}
-    <button class="snu" class:snur onclick={snuRetning} aria-label="Snu retning: {motsatt.fra_navn} → {motsatt.til_navn}">
-      <Ikon navn="snu" str={18} />
-    </button>
-  {/if}
+    {#if aktivS && motsatt}
+      <button class="del" onclick={() => (arkApent = true)} aria-haspopup="dialog">
+        <span class="navn">{aktivS.fra_navn}</span>
+      </button>
+      <button class="pil" class:snur onclick={snuRetning} aria-label="Snu retning til {motsatt.fra_navn} → {motsatt.til_navn}">
+        <Ikon navn="bytt" str={20} />
+      </button>
+      <button class="del" onclick={() => (arkApent = true)} aria-haspopup="dialog" aria-label="{aktivS.til_navn}. Velg strekning">
+        <span class="navn">{aktivS.til_navn}</span>
+        <Ikon navn="ned" str={20} />
+      </button>
+    {:else}
+      <button class="del" onclick={() => (arkApent = true)} aria-haspopup="dialog">
+        <span class="navn">{data?.strekning.navn ?? 'Knirkefritt'}</span>
+        <Ikon navn="ned" str={20} />
+      </button>
+    {/if}
+  </div>
   <span class="fyll"></span>
   <button class="tema" onclick={() => tema.neste()} aria-label="Tema: {tema.info.navn}. Trykk for å bytte.">
     <Ikon navn={tema.info.ikon} str={20} />
@@ -232,34 +238,18 @@
   .fyll {
     flex: 1;
   }
-  .snu {
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    flex: none;
-    border: 0;
-    border-radius: 50%;
-    background: var(--flate-2);
-    color: var(--fg);
+  .tittel {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    margin-left: -8px;
   }
-  .snu:active {
-    background: var(--linje);
-  }
-  .snu.snur :global(svg) {
-    animation: snu 0.4s ease;
-  }
-  @keyframes snu {
-    to {
-      transform: rotate(180deg);
-    }
-  }
-  .strekning {
+  .del {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    min-width: 0;
     min-height: 44px;
-    margin-left: -8px;
     padding: 4px 8px;
     border: 0;
     border-radius: 12px;
@@ -268,17 +258,38 @@
     font-weight: 650;
     letter-spacing: -0.01em;
     text-align: left;
-    min-width: 0;
+  }
+  .del :global(svg) {
+    flex: none;
+  }
+  .pil {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    flex: none;
+    border: 1px solid var(--linje);
+    border-radius: 10px;
+    background: none;
+    color: var(--fg);
+  }
+  .del:active,
+  .pil:active {
+    background: var(--flate-2);
+  }
+  .pil.snur :global(svg) {
+    animation: snu 0.4s ease;
+  }
+  @keyframes snu {
+    to {
+      transform: rotate(180deg);
+    }
   }
   .navn {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .strekning :global(svg) {
-    flex: none;
-  }
-  .strekning:active,
   .tema:active {
     background: var(--flate-2);
   }

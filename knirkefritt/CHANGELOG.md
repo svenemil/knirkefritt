@@ -2,7 +2,7 @@
 
 ## 0.3.1
 
-- Ny knapp ⇅ ved siden av strekningsnavnet på Nå-siden snur retningen, for eksempel fra Brakerøya → Oslo S til Oslo S → Brakerøya. Du kan fortsatt sveipe på navnet. Knappen vises bare når strekningen finnes i begge retninger.
+- Pila mellom stasjonene på Nå-siden er nå en knapp: «Brakerøya ⇄ Oslo S». Trykk på den for å snu retningen. Trykk på et stasjonsnavn for å velge strekning, eller sveip på navnet som før. Pila er bare en knapp når strekningen finnes i begge retninger.
 - Lange strekningsnavn kortes av med … i stedet for å skyve knappene ut av skjermen.
 
 ## 0.3.0

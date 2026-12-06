@@ -94,7 +94,7 @@
   {:else}
     <div class="topp">
       <h2 id="ark-tittel">Velg strekning</h2>
-      <button class="rund" onclick={snu} aria-label="Snu retning"><Ikon navn="snu" str={20} /></button>
+      <button class="rund" onclick={snu} aria-label="Snu retning"><Ikon navn="bytt" str={20} /></button>
     </div>
 
     <ul>

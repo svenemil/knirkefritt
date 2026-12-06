@@ -14,9 +14,14 @@ import unicodedata
 from datetime import datetime, time
 from pathlib import Path
 
+from typing import Literal
+
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 DATA_DIR = Path(os.environ.get("KNIRKEFRITT_DATA", "./data"))
+
+Transport = Literal["rail", "metro", "tram", "bus", "water"]
+TRANSPORT_NAVN = {"rail": "tog", "metro": "bane", "tram": "trikk", "bus": "buss", "water": "båt"}
 
 
 class Strekning(BaseModel):
@@ -30,11 +35,16 @@ class Strekning(BaseModel):
     gangtid_rask_min: int | None = Field(default=None, ge=0, le=120,
                                          description="Minutter når du skynder deg (standard: som vanlig)")
     favoritt: bool | None = Field(default=None, description="Vises øverst i strekningsvelgeren")
+    transport: Transport = Field(default="rail", description="Transportmiddel: tog, bane, trikk, buss eller båt")
 
     @property
     def par(self) -> str:
-        """Lik for en strekning og motsatt retning, f.eks. «NSR:StopPlace:1|NSR:StopPlace:2»."""
-        return "|".join(sorted((self.fra, self.til)))
+        """Lik for en strekning og motsatt retning, f.eks. «NSR:StopPlace:1|NSR:StopPlace:2».
+
+        Andre transportmidler enn tog får det med i nøkkelen («…|metro»), så samme holdeplasser
+        med bane og trikk blir to par.
+        """
+        return par_noekkel(self.fra, self.til, self.transport)
 
     @model_validator(mode="after")
     def _rask_er_ikke_tregere(self) -> "Strekning":
@@ -45,6 +55,11 @@ class Strekning(BaseModel):
     @property
     def navn(self) -> str:
         return f"{self.fra_navn} → {self.til_navn}"
+
+
+def par_noekkel(fra: str, til: str, transport: str = "rail") -> str:
+    grunn = "|".join(sorted((fra, til)))
+    return grunn if transport == "rail" else f"{grunn}|{transport}"
 
 
 class Tidsvindu(BaseModel):
@@ -77,6 +92,8 @@ class Innstillinger(BaseModel):
     strekninger: list[Strekning]
     pendling: Pendling
     terskel_forsinkelse_min: int = 3
+    ofte_min: int = Field(default=10, ge=0, le=60,
+                          description="Går det avgang minst så ofte, vises strekningen som «går ofte». 0 = av")
 
     @model_validator(mode="after")
     def _gyldige_referanser(self) -> "Innstillinger":
@@ -104,8 +121,9 @@ class Innstillinger(BaseModel):
     def strekning(self, strekning_id: str) -> Strekning | None:
         return next((s for s in self.strekninger if s.id == strekning_id), None)
 
-    def finn(self, fra: str, til: str) -> Strekning | None:
-        return next((s for s in self.strekninger if s.fra == fra and s.til == til), None)
+    def finn(self, fra: str, til: str, transport: str = "rail") -> Strekning | None:
+        return next((s for s in self.strekninger
+                     if s.fra == fra and s.til == til and s.transport == transport), None)
 
 
 def kort_navn(navn: str) -> str:
@@ -140,6 +158,7 @@ class NyStrekning(BaseModel):
     til: Stasjon
     begge_retninger: bool = True
     favoritt: bool = True
+    transport: Transport = "rail"
 
 
 def legg_til(innst: Innstillinger, ny: NyStrekning) -> tuple[Innstillinger, str]:
@@ -147,25 +166,27 @@ def legg_til(innst: Innstillinger, ny: NyStrekning) -> tuple[Innstillinger, str]
     if ny.fra.id == ny.til.id:
         raise ValueError("Fra og til må være to forskjellige stasjoner")
     fra_navn, til_navn = kort_navn(ny.fra.navn), kort_navn(ny.til.navn)
-    if innst.finn(ny.fra.id, ny.til.id) and (not ny.begge_retninger or innst.finn(ny.til.id, ny.fra.id)):
-        raise ValueError(f"{fra_navn} → {til_navn} finnes allerede")
+    m = ny.transport
+    if innst.finn(ny.fra.id, ny.til.id, m) and (not ny.begge_retninger or innst.finn(ny.til.id, ny.fra.id, m)):
+        raise ValueError(f"{fra_navn} → {til_navn} med {TRANSPORT_NAVN[m]} finnes allerede")
 
     kopi = innst.model_copy(deep=True)
-    par = "|".join(sorted((ny.fra.id, ny.til.id)))
+    par = par_noekkel(ny.fra.id, ny.til.id, m)
     retninger = [(ny.fra, ny.til, fra_navn, til_navn)]
     if ny.begge_retninger:
         retninger.append((ny.til, ny.fra, til_navn, fra_navn))
     for a, b, a_navn, b_navn in retninger:
-        if kopi.finn(a.id, b.id):
+        if kopi.finn(a.id, b.id, m):
             continue
         s = Strekning(id=ny_id(kopi, a_navn, b_navn), fra=a.id, fra_navn=a_navn, til=b.id, til_navn=b_navn,
-                      gangtid_min=a.gangtid_min, gangtid_rask_min=a.gangtid_rask_min, favoritt=ny.favoritt)
+                      gangtid_min=a.gangtid_min, gangtid_rask_min=a.gangtid_rask_min, favoritt=ny.favoritt,
+                      transport=m)
         kopi.strekninger.append(s)
     # Favoritt gjelder hele paret, også en retning som fantes fra før
     for s in kopi.strekninger:
         if s.par == par:
             s.favoritt = ny.favoritt
-    hoved = kopi.finn(ny.fra.id, ny.til.id)
+    hoved = kopi.finn(ny.fra.id, ny.til.id, m)
     return Innstillinger.model_validate(kopi.model_dump()), hoved.id
 
 

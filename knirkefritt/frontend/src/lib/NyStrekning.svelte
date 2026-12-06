@@ -3,6 +3,7 @@
   import Ikon from './Ikon.svelte';
   import Gangtid from './Gangtid.svelte';
   import StasjonSok from './StasjonSok.svelte';
+  import Transport from './Transport.svelte';
   import { forhandsvis, hentInnstillinger, leggTilStrekning } from './api.js';
 
   let { avbryt, lagret } = $props();
@@ -15,6 +16,7 @@
   let favoritt = $state(true);
   let feil = $state(null);
   let lagrer = $state(false);
+  let transport = $state(null); // valgt transportmiddel når flere går direkte
   let kjente = []; // eksisterende strekninger, for å foreslå gangtid du allerede har satt
 
   let gangFra = $state({ vanlig: 0, rask: null });
@@ -29,7 +31,10 @@
   });
 
   function kjentGangtid(stasjon) {
-    const s = kjente.find((k) => k.fra === stasjon?.id);
+    // Samme holdeplass og transportmiddel først (perrongen kan ligge et annet sted for buss enn tog)
+    const s =
+      kjente.find((k) => k.fra === stasjon?.id && (k.transport ?? 'rail') === transport) ??
+      kjente.find((k) => k.fra === stasjon?.id);
     return s ? { vanlig: s.gangtid_min, rask: s.gangtid_rask_min } : { vanlig: 0, rask: null };
   }
 
@@ -40,7 +45,7 @@
     gangTil = kjentGangtid(til);
   });
 
-  // Sjekk om det finnes direkte tog så snart begge stasjonene er valgt
+  // Sjekk hvilke transportmidler som går direkte, så snart begge holdeplassene er valgt
   $effect(() => {
     const a = fra?.id;
     const b = til?.id;
@@ -53,13 +58,17 @@
     sjekker = true;
     forhandsvis(a, b)
       .then((svar) => {
-        if (fra?.id === a && til?.id === b) forh = svar;
+        if (fra?.id === a && til?.id === b) {
+          forh = svar;
+          transport = svar.transporter[0]?.transport ?? null;
+        }
       })
       .catch((e) => (feil = e.message))
       .finally(() => (sjekker = false));
   });
 
-  const kanLagre = $derived(Boolean(fra && til && forh?.direkte && !lagrer));
+  const info = $derived(forh?.transporter?.find((t) => t.transport === transport));
+  const kanLagre = $derived(Boolean(fra && til && info && !lagrer));
 
   async function lagre() {
     feil = null;
@@ -69,6 +78,7 @@
         fra: { ...fra, gangtid_min: gangFra.vanlig, gangtid_rask_min: gangFra.rask },
         til: { ...til, gangtid_min: gangTil.vanlig, gangtid_rask_min: gangTil.rask },
         begge_retninger: begge,
+        transport,
         favoritt,
       });
       lagret(svar.strekning);
@@ -91,28 +101,41 @@
   <StasjonSok etikett="Til" bind:valgt={til} />
 
   {#if sjekker}
-    <p class="forh">Sjekker direkte tog …</p>
+    <p class="forh">Sjekker direkte avganger …</p>
   {:else if forh?.samme}
-    <p class="forh nei">Fra og til må være to forskjellige stasjoner.</p>
+    <p class="forh nei">Fra og til må være to forskjellige holdeplasser.</p>
   {:else if forh && !forh.direkte}
     <p class="forh nei">
       <Ikon navn="innstilt" str={18} />
-      <span>Fant ingen direkte tog mellom {kort(fra)} og {kort(til)}. Reiser med bytte støttes ikke ennå.</span>
+      <span>Fant ingen direkte avganger mellom {kort(fra)} og {kort(til)}. Skal du bytte underveis, legger du inn hver del som en egen strekning.</span>
     </p>
   {:else if forh?.direkte}
-    <div class="forh ja">
-      <Ikon navn="ok" str={18} />
-      <div>
-        <strong>Direkte tog: {forh.linjer.join(', ')}</strong>
-        <span>
-          {forh.intervall_min ? `Hvert ${forh.intervall_min}. min · ` : ''}ca. {forh.reisetid_min} min
-          {#if forh.neste.length}· neste {forh.neste.join(', ')}{/if}
-        </span>
+    {#if forh.transporter.length > 1}
+      <div class="valg" role="radiogroup" aria-label="Transportmiddel">
+        {#each forh.transporter as t (t.transport)}
+          <button role="radio" aria-checked={transport === t.transport} class:valgt={transport === t.transport}
+            onclick={() => (transport = t.transport)}>
+            <Transport transport={t.transport} />
+            <small>{t.intervall_min ? `hvert ${t.intervall_min}. min` : t.neste[0] ?? ''}</small>
+          </button>
+        {/each}
       </div>
-    </div>
+    {/if}
+    {#if info}
+      <div class="forh ja">
+        <Ikon navn="ok" str={18} />
+        <div>
+          <strong><Transport transport={info.transport} /> {info.linjer.join(', ')}</strong>
+          <span>
+            {info.intervall_min ? `Hvert ${info.intervall_min}. min · ` : ''}ca. {info.reisetid_min} min
+            {#if info.neste.length}· neste {info.neste.join(', ')}{/if}
+          </span>
+        </div>
+      </div>
+    {/if}
   {/if}
 
-  {#if forh?.direkte}
+  {#if info}
     <Gangtid stasjon={kort(fra)} bind:vanlig={gangFra.vanlig} bind:rask={gangFra.rask} />
     {#if begge}
       <Gangtid stasjon={kort(til)} bind:vanlig={gangTil.vanlig} bind:rask={gangTil.rask} />
@@ -182,6 +205,31 @@
   .forh.nei {
     background: var(--warn-bg);
     color: var(--warn);
+  }
+  .valg {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .valg button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 76px;
+    min-height: 56px;
+    padding: 8px 10px;
+    border: 1px solid var(--linje);
+    border-radius: 12px;
+    background: none;
+  }
+  .valg button.valgt {
+    border-color: var(--fg);
+    background: var(--flate-2);
+  }
+  .valg small {
+    color: var(--dempet);
+    font-size: 12px;
   }
   .bryter {
     display: flex;

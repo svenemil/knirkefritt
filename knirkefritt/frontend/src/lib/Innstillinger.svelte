@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import Ikon from './Ikon.svelte';
   import Gangtid from './Gangtid.svelte';
+  import Transport from './Transport.svelte';
   import { grupperPar, hentInnstillinger, lagreInnstillinger, parNavn, slettStrekning } from './api.js';
   import { tema, TEMAER } from './tema.svelte.js';
 
@@ -28,6 +29,8 @@
   });
 
   const navn = (s) => `${s.fra_navn} → ${s.til_navn}`;
+  const TYPE = { metro: 'bane', tram: 'trikk', bus: 'buss', water: 'båt' };
+  const valgNavn = (s) => (TYPE[s.transport] ? `${navn(s)} (${TYPE[s.transport]})` : navn(s));
   const stor = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
   function veksleDag(i) {
@@ -109,7 +112,7 @@
         <span>Strekning</span>
         <select bind:value={v.strekning} onchange={endret}>
           {#each innst.strekninger as s}
-            <option value={s.id}>{navn(s)}</option>
+            <option value={s.id}>{valgNavn(s)}</option>
           {/each}
         </select>
       </label>
@@ -129,7 +132,7 @@
   {#each grupperPar(innst.strekninger) as p (p.par)}
     <section class="kort skjema">
       <div class="par-topp">
-        <h3>{p.strekninger.length > 1 ? parNavn(p.strekninger[0]) : navn(p.strekninger[0])}</h3>
+        <h3><Transport transport={p.transport} /> {p.strekninger.length > 1 ? parNavn(p.strekninger[0]) : navn(p.strekninger[0])}</h3>
         <button class="stjerne" class:paa={p.favoritt} aria-pressed={p.favoritt} aria-label="Favoritt" onclick={() => veksleFavoritt(p)}>
           <Ikon navn={p.favoritt ? 'stjerne_fylt' : 'stjerne'} str={22} />
         </button>
@@ -153,6 +156,16 @@
   </section>
 
   <section class="kort skjema">
+    <h3>Går ofte</h3>
+    <p class="hjelp liten">Går det en avgang minst så ofte, viser appen en enklere liste. Du kan da bare gå. 0 slår det av.</p>
+    <div class="teller">
+      <button aria-label="Færre minutter" onclick={() => { innst.ofte_min = Math.max(0, innst.ofte_min - 1); endret(); }}>−</button>
+      <span><b>{innst.ofte_min}</b> min</span>
+      <button aria-label="Flere minutter" onclick={() => { innst.ofte_min = Math.min(60, innst.ofte_min + 1); endret(); }}>+</button>
+    </div>
+  </section>
+
+  <section class="kort skjema">
     <h3>Forsinkelse regnes som knirk fra</h3>
     <div class="teller">
       <button aria-label="Færre minutter" onclick={() => { innst.terskel_forsinkelse_min = Math.max(1, innst.terskel_forsinkelse_min - 1); endret(); }}>−</button>
@@ -168,7 +181,7 @@
 
 {#if feil}<p class="feil">{feil}</p>{/if}
 
-<p class="om">Knirkefritt v0.3 · Data fra Entur</p>
+<p class="om">Knirkefritt v0.4 · Data fra Entur</p>
 
 <style>
   h1 {
@@ -186,6 +199,9 @@
   h3 {
     margin: 0 0 4px;
     font-size: 16px;
+  }
+  .hjelp.liten {
+    margin: -8px 0 0;
   }
   .hjelp {
     margin: -2px 0 8px;

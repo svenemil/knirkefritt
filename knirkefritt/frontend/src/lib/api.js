@@ -91,12 +91,21 @@ export const leggTilStrekning = (ny) => kall('api/strekninger', { method: 'POST'
 export const slettStrekning = (id) => kall(`api/strekninger/${q(id)}`, { method: 'DELETE' });
 export const hentOversikt = () => kall('api/oversikt');
 
+/** Korte navn på transportmidlene, i fast rekkefølge. */
+export const TRANSPORT = { rail: 'tog', metro: 'bane', tram: 'trikk', bus: 'buss', water: 'båt' };
+
+/** Samme nøkkel som backend: tog uten suffiks, andre med («A|B|metro»). */
+export const parNoekkel = (s) => {
+  const grunn = [s.fra, s.til].sort().join('|');
+  return !s.transport || s.transport === 'rail' ? grunn : `${grunn}|${s.transport}`;
+};
+
 /** Slår sammen en strekning og motsatt retning til ett par, i rekkefølgen de ble lagt til. */
 export function grupperPar(strekninger) {
   const par = new Map();
   for (const s of strekninger) {
-    const noekkel = [s.fra, s.til].sort().join('|');
-    if (!par.has(noekkel)) par.set(noekkel, { par: noekkel, strekninger: [], favoritt: false });
+    const noekkel = parNoekkel(s);
+    if (!par.has(noekkel)) par.set(noekkel, { par: noekkel, strekninger: [], favoritt: false, transport: s.transport ?? 'rail' });
     const p = par.get(noekkel);
     p.strekninger.push(s);
     p.favoritt ||= Boolean(s.favoritt);

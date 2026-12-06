@@ -5,7 +5,7 @@
 <h1>Statistikk</h1>
 <section class="kort">
   <Ikon navn="stat" str={28} />
-  <p><strong>Kommer i v0.2</strong></p>
+  <p><strong>Kommer i v0.5</strong></p>
   <p>Knirkefritt begynner da å lagre hver avgang. Etter et par uker ser du for eksempel:</p>
   <div class="eksempel" aria-hidden="true">
     <div><span>08:08</span><i style="--p: 55%"></i><b>55 %</b></div>

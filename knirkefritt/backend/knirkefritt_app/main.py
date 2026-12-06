@@ -26,9 +26,11 @@ from pydantic import BaseModel
 
 from . import __version__
 from .entur import EnturFeil, EnturKlient
-from .forhandsvis import oppsummer
+from statistics import median
+
+from .forhandsvis import oppsummer_per_modus
 from .innstillinger import (
-    Innstillinger, NyStrekning, Strekning, lagre_innstillinger, lagre_tilstand, legg_til,
+    TRANSPORT_NAVN, Innstillinger, NyStrekning, Strekning, lagre_innstillinger, lagre_tilstand, legg_til,
     les_innstillinger, les_tilleggsvalg, les_tilstand, slett,
 )
 from .profil import AktivStrekning, aktiv_strekning, velg_strekning
@@ -69,6 +71,7 @@ class AktivSvar(BaseModel):
     manuell_til: datetime | None
     gangtid_min: int
     gangtid_rask_min: int
+    transport: str  # rail, metro, tram, bus eller water
 
 
 class NaaSvar(BaseModel):
@@ -78,6 +81,8 @@ class NaaSvar(BaseModel):
     senere: list[Avgang]
     meldinger: list[Melding]
     oppdatert: datetime
+    intervall_min: int | None = None  # typisk tid mellom avgangene
+    ofte: bool = False  # går så ofte at appen viser den enkle visningen (se innstillingen ofte_min)
 
 
 class VelgStrekning(BaseModel):
@@ -88,17 +93,24 @@ def _aktiv_svar(innst: Innstillinger, aktiv: AktivStrekning) -> AktivSvar:
     s = innst.strekning(aktiv.strekning_id)
     return AktivSvar(strekning=s.id, navn=s.navn, modus=aktiv.modus, vindu=aktiv.vindu,
                      manuell_til=aktiv.manuell_til, gangtid_min=s.gangtid_min,
-                     gangtid_rask_min=s.gangtid_rask_min)
+                     gangtid_rask_min=s.gangtid_rask_min, transport=s.transport)
 
 
 async def _beregn(entur: EnturKlient, innst: Innstillinger, s: Strekning, tid: datetime):
-    """Henter avganger for én strekning og gir (hovedavganger, senere, dom)."""
+    """Henter avganger for én strekning og gir (hovedavganger, senere, dom, intervall i minutter)."""
     mine = [t for v in innst.pendling.vinduer if v.strekning == s.id for t in v.mine_avganger]
-    legs = await entur.direkte_reiser(s.fra, s.til)
+    legs = await entur.direkte_reiser(s.fra, s.til, modus=s.transport)
     alle = [til_avgang(leg, innst.terskel_forsinkelse_min, mine,
                        s.gangtid_min, s.gangtid_rask_min) for leg in legs]
     hoved, senere = del_opp(alle, tid)
-    return hoved, senere, lag_dom(alle, tid)
+    return hoved, senere, lag_dom(alle, tid), _intervall(alle)
+
+
+def _intervall(alle: list[Avgang]) -> int | None:
+    """Typisk antall minutter mellom avgangene (median), uten innstilte."""
+    tider = sorted(a.planlagt_avgang for a in alle if not a.innstilt)
+    mellom = [(b - a).total_seconds() / 60 for a, b in zip(tider, tider[1:]) if b > a]
+    return round(median(mellom)) if mellom else None
 
 
 async def _hent_naa(request: Request, strekning_id: str | None) -> NaaSvar:
@@ -112,7 +124,7 @@ async def _hent_naa(request: Request, strekning_id: str | None) -> NaaSvar:
 
     s = innst.strekning(aktiv.strekning_id)
     try:
-        hoved, senere, dom = await _beregn(request.app.state.entur, innst, s, tid)
+        hoved, senere, dom, intervall = await _beregn(request.app.state.entur, innst, s, tid)
     except EnturFeil as e:
         log.warning("%s", e)
         raise HTTPException(502, str(e)) from e
@@ -129,6 +141,8 @@ async def _hent_naa(request: Request, strekning_id: str | None) -> NaaSvar:
         senere=senere,
         meldinger=list(meldinger.values()),
         oppdatert=tid,
+        intervall_min=intervall,
+        ofte=bool(innst.ofte_min and intervall and intervall <= innst.ofte_min),
     )
 
 
@@ -189,14 +203,14 @@ async def api_sok(request: Request, q: str = ""):
 
 @app.get("/api/forhandsvis")
 async def api_forhandsvis(request: Request, fra: str, til: str):
-    """Finnes det direkte tog, hvilke linjer, hvor ofte og hvor lenge tar det?"""
+    """Hvilke transportmidler går direkte, med hvilke linjer, hvor ofte og hvor lenge tar det?"""
     if fra == til:
         raise HTTPException(400, "Fra og til må være to forskjellige stasjoner")
     try:
-        legs = await request.app.state.entur.direkte_reiser(fra, til, antall=8)
+        legs = await request.app.state.entur.direkte_reiser(fra, til, antall=20, modus=None)
     except EnturFeil as e:
         raise HTTPException(502, str(e)) from e
-    return oppsummer(legs)
+    return oppsummer_per_modus(legs)
 
 
 @app.post("/api/strekninger")
@@ -234,7 +248,7 @@ async def api_oversikt(request: Request):
 
     async def en(s: Strekning) -> dict:
         try:
-            _, _, dom = await _beregn(request.app.state.entur, innst, s, tid)
+            _, _, dom, _ = await _beregn(request.app.state.entur, innst, s, tid)
             return {"par": s.par, "strekning": s.id, "status": dom.status, "anbefalt": dom.anbefalt}
         except EnturFeil:
             return {"par": s.par, "strekning": s.id, "status": "ukjent", "anbefalt": None}
@@ -272,6 +286,8 @@ async def api_ha(request: Request):
     return {
         "strekning": svar.strekning.navn,
         "strekning_id": svar.strekning.strekning,
+        "transportmiddel": TRANSPORT_NAVN.get(svar.strekning.transport, svar.strekning.transport),
+        "intervall_min": svar.intervall_min,
         "modus": svar.strekning.modus,
         "status": svar.dom.status,
         "tittel": svar.dom.tittel,

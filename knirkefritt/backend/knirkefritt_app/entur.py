@@ -10,6 +10,18 @@ import httpx
 URL = "https://api.entur.io/journey-planner/v3/graphql"
 GEOCODER = "https://api.entur.io/geocoder/v1/autocomplete"
 
+# Transportmidlene vi støtter, i fast rekkefølge (Entur-navn)
+MODUSER = ("rail", "metro", "tram", "bus", "water")
+
+# Holdeplasskategorier i Entur Geocoder → transportmiddel
+KATEGORIER = {
+    "railStation": "rail",
+    "metroStation": "metro",
+    "tramStation": "tram", "onstreetTram": "tram",
+    "busStation": "bus", "onstreetBus": "bus", "coachStation": "bus",
+    "ferryStop": "water", "ferryPort": "water", "harbourPort": "water",
+}
+
 SPORRING = """
 query Reiser($fra: String!, $til: String!, $antall: Int!, $tid: DateTime) {
   trip(
@@ -17,7 +29,7 @@ query Reiser($fra: String!, $til: String!, $antall: Int!, $tid: DateTime) {
     to: {place: $til}
     dateTime: $tid
     numTripPatterns: $antall
-    modes: {transportModes: [{transportMode: rail}]}
+    modes: {transportModes: [MODUSER]}
     includeRealtimeCancellations: true
     includePlannedCancellations: true
   ) {
@@ -62,9 +74,15 @@ class EnturKlient:
         await self._http.aclose()
 
     async def direkte_reiser(self, fra: str, til: str, antall: int = 12,
-                             tid: datetime | None = None) -> list[dict]:
-        """Reiser uten bytte, som liste av «legs» (ett tog per reise)."""
-        noekkel = (fra, til, antall, tid.isoformat() if tid else None)
+                             tid: datetime | None = None, modus: str | None = "rail") -> list[dict]:
+        """Reiser uten bytte, som liste av «legs» (én avgang per reise).
+
+        `modus` er ett av MODUSER, eller None for alle (brukes når du legger til en strekning).
+        """
+        moduser = MODUSER if modus is None else (modus,)
+        if any(m not in MODUSER for m in moduser):
+            raise ValueError(f"Ukjent transportmiddel: {modus}")
+        noekkel = (fra, til, antall, tid.isoformat() if tid else None, moduser)
         treff = self._cache.get(noekkel)
         if treff and _time.monotonic() - treff[0] < self._cache_sekunder:
             return treff[1]
@@ -72,7 +90,9 @@ class EnturKlient:
         variabler = {"fra": fra, "til": til, "antall": antall,
                      "tid": tid.isoformat() if tid else None}
         try:
-            svar = await self._http.post(URL, json={"query": SPORRING, "variables": variabler})
+            sporring = SPORRING.replace(
+                "MODUSER", ", ".join(f"{{transportMode: {m}}}" for m in moduser))
+            svar = await self._http.post(URL, json={"query": sporring, "variables": variabler})
             svar.raise_for_status()
             data = svar.json()
         except (httpx.HTTPError, ValueError) as e:
@@ -82,15 +102,19 @@ class EnturKlient:
 
         reiser = []
         for moenster in data["data"]["trip"]["tripPatterns"]:
-            tog = [leg for leg in moenster["legs"] if leg["mode"] != "foot"]
-            if len(tog) == 1 and tog[0]["mode"] == "rail":
-                reiser.append(tog[0])
+            kjoring = [leg for leg in moenster["legs"] if leg["mode"] != "foot"]
+            if len(kjoring) == 1 and kjoring[0]["mode"] in moduser:
+                reiser.append(kjoring[0])
 
         self._cache[noekkel] = (_time.monotonic(), reiser)
         return reiser
 
     async def sok_stasjoner(self, tekst: str, antall: int = 8) -> list[dict]:
-        """Jernbanestasjoner som passer med søketeksten, f.eks. «Ask» → Asker, Askim."""
+        """Holdeplasser som passer med søketeksten, med transportmidlene som stopper der.
+
+        Eksempel: «Majorstuen» → [{"id": "NSR:StopPlace:58381", "navn": "Majorstuen", "sted": "Oslo",
+                                   "transporter": ["metro", "tram", "bus"]}]
+        """
         tekst = tekst.strip()
         if len(tekst) < 2:
             return []
@@ -100,18 +124,20 @@ class EnturKlient:
             return treff[1]
         try:
             svar = await self._http.get(GEOCODER, params={
-                "text": tekst, "size": antall, "layers": "venue", "categories": "railStation", "lang": "no",
+                "text": tekst, "size": antall, "layers": "venue", "lang": "no",
             })
             svar.raise_for_status()
             data = svar.json()
         except (httpx.HTTPError, ValueError) as e:
             raise EnturFeil(f"Fikk ikke søkt hos Entur: {e}") from e
 
-        stasjoner = [
-            {"id": f["properties"]["id"], "navn": f["properties"]["name"],
-             "sted": f["properties"].get("locality") or f["properties"].get("county")}
-            for f in data.get("features", [])
-            if f["properties"].get("id", "").startswith("NSR:StopPlace:")
-        ]
+        stasjoner = []
+        for f in data.get("features", []):
+            p = f["properties"]
+            typer = {KATEGORIER[k] for k in p.get("category") or [] if k in KATEGORIER}
+            if p.get("id", "").startswith("NSR:StopPlace:") and typer:
+                stasjoner.append({"id": p["id"], "navn": p["name"],
+                                  "sted": p.get("locality") or p.get("county"),
+                                  "transporter": [m for m in MODUSER if m in typer]})
         self._cache[noekkel] = (_time.monotonic(), stasjoner)
         return stasjoner

@@ -76,3 +76,34 @@ def test_forhandsvisning():
     assert oppsummer(legs) == {"direkte": True, "linjer": ["L12", "R11"], "intervall_min": 15,
                                "reisetid_min": 35, "neste": ["08:04", "08:19", "08:34"]}
     assert oppsummer([])["direkte"] is False
+
+
+# ---------- andre transportmidler ----------
+
+JBT = Stasjon(id="NSR:StopPlace:58366", navn="Jernbanetorget", gangtid_min=4)
+MAJ = Stasjon(id="NSR:StopPlace:58381", navn="Majorstuen", gangtid_min=3)
+
+
+def test_eldre_strekninger_er_tog():
+    assert all(s.transport == "rail" for s in STANDARD.strekninger)
+    assert STANDARD.ofte_min == 10
+
+
+def test_samme_holdeplasser_med_bane_og_trikk_blir_to_par():
+    innst, bane = legg_til(STANDARD, NyStrekning(fra=JBT, til=MAJ, transport="metro"))
+    innst, trikk = legg_til(innst, NyStrekning(fra=JBT, til=MAJ, transport="tram", favoritt=False))
+    b, t = innst.strekning(bane), innst.strekning(trikk)
+    assert (b.transport, t.transport) == ("metro", "tram")
+    assert b.par != t.par and b.par.endswith("|metro")
+    assert b.favoritt and not t.favoritt          # favoritt per par, ikke per holdeplass
+    with pytest.raises(ValueError, match="med bane finnes allerede"):
+        legg_til(innst, NyStrekning(fra=JBT, til=MAJ, transport="metro"))
+
+
+def test_forhandsvisning_per_transportmiddel():
+    from knirkefritt_app.forhandsvis import oppsummer_per_modus
+    bane = [{**_leg(t, "08:30", "4"), "mode": "metro"} for t in ("08:00", "08:03", "08:06")]
+    tog = [{**_leg("08:08", "08:41", "R13"), "mode": "rail"}]
+    svar = oppsummer_per_modus(tog + bane)
+    assert [(t["transport"], t["intervall_min"]) for t in svar["transporter"]] == [("metro", 3), ("rail", None)]
+    assert oppsummer_per_modus([]) == {"direkte": False, "transporter": []}

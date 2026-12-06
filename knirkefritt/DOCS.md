@@ -24,9 +24,27 @@ Trykk på strekningsnavnet øverst på Nå-siden for å bytte strekning.
 
 - **Favoritter** vises øverst, med status og neste avgang. Trykk ★ for å legge til eller fjerne en favoritt.
 - **Andre** strekninger ligger sammenfoldet under favorittene.
-- **Legg til strekning:** Søk opp fra- og til-stasjon. Appen sjekker at det går direkte tog, for eksempel «Direkte tog: L1, R12, R13 · hvert 10. min · ca. 4 min». Sett gangtid til hver stasjon. Motsatt retning legges til samtidig hvis du ikke slår det av.
+- **Legg til strekning:** Søk opp fra- og til-holdeplass. Hver holdeplass viser hvilke transportmidler som stopper der, for eksempel «Majorstuen · bane trikk buss». Appen sjekker hva som går direkte, for eksempel «bane 1, 2, 3, 4, 5 · hvert 2. min · ca. 5 min». Går flere transportmidler direkte, velger du ett. Sett gangtid til hver holdeplass. Motsatt retning legges til samtidig hvis du ikke slår det av.
 
-Bare direkte tog støttes foreløpig. Strekninger som brukes i pendlerprofilen må byttes ut der før du kan slette dem.
+Transportmidlene er **tog**, **bane** (T-bane), **trikk**, **buss** og **båt**. Har du strekninger med flere transportmidler, vises en merkelapp ved hver av dem i strekningsvelgeren.
+
+Bare direkte avganger støttes. Bytter du underveis, legger du inn hver del som en egen strekning, for eksempel tog fra Brakerøya til Oslo S og bane fra Jernbanetorget til Majorstuen. Bytt mellom dem med ⇄ eller strekningsvelgeren.
+
+Strekninger som brukes i pendlerprofilen må byttes ut der før du kan slette dem.
+
+## Går ofte
+
+Går det en avgang minst hvert 10. minutt, viser appen en enklere liste. Grensen endrer du under **Innstillinger → Går ofte**, og 0 slår funksjonen av.
+
+```
+● Knirkefritt · hvert 2. min · gå når du vil
+
+21:45  4 Vestli via Majorstuen   ✓   om 2 min
+21:48  2 Østerås                 ✓   gå 21:44    ← knirkefri
+21:50  5 Sognsvann               ✓   gå 21:46
+```
+
+Avvik som «Stans i tunnelen» vises øverst, over listen.
 
 ## Bruk på mobilen
 
@@ -211,6 +229,7 @@ Gangtiden setter du under **Innstillinger → Strekninger**, både i vanlig temp
 ```
 
 - Hver avgang i `avganger` har `knirkefri: true/false` og `belegg`.
+- `transportmiddel` er `tog`, `bane`, `trikk`, `buss` eller `båt`, og `intervall_min` er typisk tid mellom avgangene.
 
 ### Varsel når det er tid for å gå
 

@@ -1,8 +1,9 @@
 <script>
   import { sokStasjoner } from './api.js';
+  import Transport from './Transport.svelte';
 
-  /** Søkefelt for jernbanestasjoner. `valgt` blir { id, navn, sted } når du har valgt en. */
-  let { etikett, valgt = $bindable(null), plassholder = 'Søk etter stasjon' } = $props();
+  /** Søkefelt for holdeplasser. `valgt` blir { id, navn, sted, transporter } når du har valgt en. */
+  let { etikett, valgt = $bindable(null), plassholder = 'Søk etter stasjon eller holdeplass' } = $props();
 
   let tekst = $state(valgt?.navn ?? '');
   let treff = $state([]);
@@ -53,14 +54,17 @@
     {#each treff as s (s.id)}
       <li>
         <button role="option" aria-selected="false" onclick={() => velg(s)}>
-          <span>{s.navn.replace(/\s+stasjon$/i, '')}</span>
-          {#if s.sted}<small>{s.sted}</small>{/if}
+          <span class="navn">
+            {s.navn.replace(/\s+stasjon$/i, '')}
+            {#if s.sted}<small>{s.sted}</small>{/if}
+          </span>
+          <span class="typer">{#each s.transporter as t}<Transport transport={t} />{/each}</span>
         </button>
       </li>
     {/each}
   </ul>
 {:else if apen && tekst.trim().length >= 2 && !valgt && !treff.length && !feil}
-  <p class="tom">Ingen jernbanestasjoner med det navnet</p>
+  <p class="tom">Ingen holdeplasser med det navnet</p>
 {/if}
 {#if feil}<p class="tom feil">{feil}</p>{/if}
 
@@ -96,7 +100,7 @@
   }
   .treff button {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: 8px;
     width: 100%;
@@ -106,6 +110,17 @@
     border-radius: 8px;
     background: none;
     text-align: left;
+  }
+  .navn {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .typer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
   }
   .treff button:active {
     background: var(--flate-2);

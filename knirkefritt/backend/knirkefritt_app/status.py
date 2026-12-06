@@ -137,9 +137,11 @@ def kan_rekkes(avganger: list[Avgang], naa: datetime) -> list[Avgang]:
 
 
 def maa_skynde(a: Avgang, naa: datetime) -> bool:
-    """Rekkes avgangen bare hvis du skynder deg?"""
-    hel = naa.replace(second=0, microsecond=0)
-    return a.gaa_senest < hel <= a.gaa_senest_rask
+    """Er det for sent å gå i vanlig tempo?
+
+    Sann helt til avgangen forsvinner fra listen (se `kan_rekkes`), også det siste minuttet.
+    """
+    return a.gaa_senest <= naa.replace(second=0, microsecond=0)
 
 
 def rolig_alternativ(valgt: Avgang, kandidater: list[Avgang], naa: datetime) -> Avgang | None:

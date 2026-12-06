@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.4.2
+
+- **Buss for tog:** «Ny strekning» avviste en vanlig togstrekning når det gikk buss for tog, for eksempel Sande–Oslo S under planlagt arbeid. Nå ser appen på neste hverdag, viser linjene og tidene derfra og forteller at det går buss for tog akkurat nå. Du kan lagre strekningen som vanlig.
+
 ## 0.4.1
 
 - Tidsfeltene i pendlerprofilen (Fra og Til) var for brede på iPhone, overlappet hverandre og gikk utenfor skjermen. Nå ligger de i to like kolonner.

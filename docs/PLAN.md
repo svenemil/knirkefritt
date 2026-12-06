@@ -182,8 +182,8 @@ En ferdig **blueprint** følger med i v0.7.
 | **v0.2** ✅ | Søk etter stasjoner, sjekk av direkte tog | Legge til, slette og velge favoritter blant strekningene | Sensorene følger den aktive strekningen |
 | **v0.3** ✅ | Knirkefri avgang: tidligste tog du rekker uten å løpe | Én sortert liste med farger og en kort statuslinje | `status` gjelder morgenen din, `skynd_alternativ` |
 | **v0.4** ✅ | Alle transportmidler: tog, bane, trikk, buss og båt | Merkelapper, enklere visning når det går ofte | `transportmiddel`, `intervall_min` |
-| **v0.5** | Lagrer observasjoner og regner ut punktlighet | Statistikkskjermen | Punktlighet i `/api/ha` |
-| **v0.6** | Entur SX-avvik og Bane NOR | Avviksmeldinger med årsak | MQTT Discovery når broker finnes |
+| **v0.5** | Buss for tog, Entur SX-avvik og Bane NOR | Status «Buss for tog», avviksmeldinger med årsak, planlagt arbeid på forhånd | Varsel kvelden før planlagt arbeid, MQTT Discovery når broker finnes |
+| **v0.6** | Lagrer observasjoner og regner ut punktlighet | Statistikkskjermen | Punktlighet i `/api/ha` |
 | **v0.7** | Togsett (antall sett, redusert tog) | Togsett i listen | Attributter for togsett, blueprint for varsler |
 
 ## v0.1: ferdig
@@ -192,7 +192,7 @@ En ferdig **blueprint** følger med i v0.7.
 - NSR-ID-er: Brakerøya stasjon `NSR:StopPlace:58830`, Oslo S `NSR:StopPlace:59872`. Toget er R13 fra spor 2.
 - API: `/api/naa`, `/api/aktiv-strekning` (GET/POST), `/api/innstillinger` (GET/PUT), `/api/ha`.
 - PWA: «Nå»-skjermen, arket for å velge strekning (også ved sveip), pendlerprofil, tema (auto/lys/mørk) og offline med siste kjente status.
-- I v0.1 hentes data når appen eller HA spør, og svaret mellomlagres i 30 sekunder. Fast innhenting kommer i v0.5, sammen med lagring.
+- I v0.1 hentes data når appen eller HA spør, og svaret mellomlagres i 30 sekunder. Fast innhenting kommer i v0.6, sammen med lagring.
 
 ## v0.2: ferdig
 
@@ -221,7 +221,20 @@ En ferdig **blueprint** følger med i v0.7.
 - Samme holdeplasser med ulike transportmidler blir ulike par (nøkkelen får «|metro» og lignende; tog beholder den gamle nøkkelen).
 - «Går ofte» er en global innstilling (`ofte_min`, standard 10). Pendlerprofilen har fortsatt to tidsvinduer.
 
-## Neste: v0.5
+## v0.4.2: buss for tog i «Ny strekning»
+
+- Sjekken av direkte avganger spør bare etter tog. Når det går buss for tog, finner den ingenting, og strekningen ble avvist.
+- Nå spør vi også etter `railReplacementBus` (bus med transportSubmode). Går det buss for tog, eller finnes ingenting nå, ser vi på neste hverdag kl. 07 og på samme dag uka etter.
+
+## Neste: v0.5 avvik og buss for tog
+
+Byttet med statistikken fordi buss for tog er en stor knirk.
+
+1. Nå-skjermen tar med reiser med buss for tog (også bytte, for eksempel buss Sande–Drammen og tog videre). Status «Buss for tog» er alltid knirk.
+2. Varsler (Entur SX) med årsak, for eksempel «Planlagt arbeid: Drammen–Stokke».
+3. Planlagt arbeid vises på forhånd, og HA kan varsle kvelden før.
+
+## Deretter: v0.6 statistikk
 
 1. Planlagt innhenting hvert minutt i rushtiden, og lagring av hver observasjon i SQLite.
 2. Beregne punktlighet per avgang og ukedag.

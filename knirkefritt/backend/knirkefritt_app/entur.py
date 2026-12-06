@@ -7,6 +7,8 @@ from datetime import datetime
 
 import httpx
 
+from .status import _norsk
+
 URL = "https://api.entur.io/journey-planner/v3/graphql"
 GEOCODER = "https://api.entur.io/geocoder/v1/autocomplete"
 
@@ -36,6 +38,7 @@ query Reiser($fra: String!, $til: String!, $antall: Int!, $tid: DateTime) {
     tripPatterns {
       legs {
         mode
+        transportSubmode
         line { publicCode }
         serviceJourney { id }
         fromEstimatedCall {
@@ -82,7 +85,36 @@ class EnturKlient:
         moduser = MODUSER if modus is None else (modus,)
         if any(m not in MODUSER for m in moduser):
             raise ValueError(f"Ukjent transportmiddel: {modus}")
-        noekkel = (fra, til, antall, tid.isoformat() if tid else None, moduser)
+        moduser_gql = ", ".join(f"{{transportMode: {m}}}" for m in moduser)
+        reiser = []
+        for moenster in await self._reiser(fra, til, antall, tid, moduser_gql):
+            kjoring = [leg for leg in moenster["legs"] if leg["mode"] != "foot"]
+            if len(kjoring) == 1 and kjoring[0]["mode"] in moduser:
+                reiser.append(kjoring[0])
+        return reiser
+
+    async def buss_for_tog(self, fra: str, til: str, tid: datetime | None = None) -> list[str] | None:
+        """Går det buss for tog på strekningen? None hvis ikke, ellers varslene (kan være tom).
+
+        Eksempel: ["Planlagt arbeid: Drammen–Stokke"]
+        """
+        moduser_gql = "{transportMode: rail}, {transportMode: bus, transportSubModes: [railReplacementBus]}"
+        moenstre = await self._reiser(fra, til, 6, tid, moduser_gql)
+        legs = [leg for m in moenstre for leg in m["legs"]]
+        if not any(leg.get("transportSubmode") == "railReplacementBus" for leg in legs):
+            return None
+        varsler: list[str] = []
+        for leg in legs:
+            for sit in leg.get("situations") or []:
+                tekst = _norsk(sit.get("summary"))
+                if tekst and tekst not in varsler:
+                    varsler.append(tekst)
+        return varsler
+
+    async def _reiser(self, fra: str, til: str, antall: int, tid: datetime | None,
+                      moduser_gql: str) -> list[dict]:
+        """Rå tripPatterns fra Entur, mellomlagret noen sekunder."""
+        noekkel = (fra, til, antall, tid.isoformat() if tid else None, moduser_gql)
         treff = self._cache.get(noekkel)
         if treff and _time.monotonic() - treff[0] < self._cache_sekunder:
             return treff[1]
@@ -90,8 +122,7 @@ class EnturKlient:
         variabler = {"fra": fra, "til": til, "antall": antall,
                      "tid": tid.isoformat() if tid else None}
         try:
-            sporring = SPORRING.replace(
-                "MODUSER", ", ".join(f"{{transportMode: {m}}}" for m in moduser))
+            sporring = SPORRING.replace("MODUSER", moduser_gql)
             svar = await self._http.post(URL, json={"query": sporring, "variables": variabler})
             svar.raise_for_status()
             data = svar.json()
@@ -100,14 +131,9 @@ class EnturKlient:
         if data.get("errors"):
             raise EnturFeil(f"Entur svarte med feil: {data['errors'][0].get('message')}")
 
-        reiser = []
-        for moenster in data["data"]["trip"]["tripPatterns"]:
-            kjoring = [leg for leg in moenster["legs"] if leg["mode"] != "foot"]
-            if len(kjoring) == 1 and kjoring[0]["mode"] in moduser:
-                reiser.append(kjoring[0])
-
-        self._cache[noekkel] = (_time.monotonic(), reiser)
-        return reiser
+        moenstre = data["data"]["trip"]["tripPatterns"]
+        self._cache[noekkel] = (_time.monotonic(), moenstre)
+        return moenstre
 
     async def sok_stasjoner(self, tekst: str, antall: int = 8) -> list[dict]:
         """Holdeplasser som passer med søketeksten, med transportmidlene som stopper der.

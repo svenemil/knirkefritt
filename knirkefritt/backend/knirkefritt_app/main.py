@@ -15,7 +15,7 @@ import asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -201,16 +201,57 @@ async def api_sok(request: Request, q: str = ""):
         raise HTTPException(502, str(e)) from e
 
 
+DAGER = ("man.", "tir.", "ons.", "tor.", "fre.", "lør.", "søn.")
+MAANEDER = ("jan.", "feb.", "mars", "apr.", "mai", "juni", "juli", "aug.", "sep.", "okt.", "nov.", "des.")
+
+
+def _neste_hverdagsmorgener(fra: datetime) -> list[datetime]:
+    """Neste hverdag kl. 07, og samme dag uka etter (for lengre stengninger)."""
+    dag = fra.date() + timedelta(days=1)
+    while dag.weekday() >= 5:
+        dag += timedelta(days=1)
+    morgen = datetime.combine(dag, time(7), TZ)
+    return [morgen, morgen + timedelta(days=7)]
+
+
+def _dagnavn(t: datetime) -> str:
+    return f"{DAGER[t.weekday()]} {t.day}. {MAANEDER[t.month - 1]}"
+
+
 @app.get("/api/forhandsvis")
 async def api_forhandsvis(request: Request, fra: str, til: str):
-    """Hvilke transportmidler går direkte, med hvilke linjer, hvor ofte og hvor lenge tar det?"""
+    """Hvilke transportmidler går direkte, med hvilke linjer, hvor ofte og hvor lenge tar det?
+
+    Går det buss for tog nå, ser vi på neste hverdag i stedet, så du kan legge til strekningen likevel.
+    Eksempel: {"direkte": True, "transporter": [{"transport": "rail", "linjer": ["RE11", "RX11"], ...,
+               "dag": "man. 7. des."}], "buss_for_tog": ["Planlagt arbeid: Drammen–Stokke"]}
+    """
     if fra == til:
         raise HTTPException(400, "Fra og til må være to forskjellige stasjoner")
+    entur = request.app.state.entur
     try:
-        legs = await request.app.state.entur.direkte_reiser(fra, til, antall=20, modus=None)
+        legs = await entur.direkte_reiser(fra, til, antall=20, modus=None)
+        svar = oppsummer_per_modus(legs) | {"buss_for_tog": None}
+        if any(leg["mode"] == "rail" for leg in legs):
+            return svar
+        bft = await entur.buss_for_tog(fra, til)
+        if bft is None and legs:
+            return svar
+        svar["buss_for_tog"] = bft
+        # Ingenting nå, eller buss for tog: hvordan ser det ut på en vanlig hverdag?
+        for tid in _neste_hverdagsmorgener(naa()):
+            senere = await entur.direkte_reiser(fra, til, antall=20, tid=tid,
+                                                modus="rail" if bft is not None else None)
+            if senere:
+                kjente = {t["transport"] for t in svar["transporter"]}
+                svar["transporter"] += [t | {"dag": _dagnavn(tid)}
+                                        for t in oppsummer_per_modus(senere)["transporter"]
+                                        if t["transport"] not in kjente]
+                svar["direkte"] = True
+                break
+        return svar
     except EnturFeil as e:
         raise HTTPException(502, str(e)) from e
-    return oppsummer_per_modus(legs)
 
 
 @app.post("/api/strekninger")

@@ -128,10 +128,19 @@
           <strong><Transport transport={info.transport} /> {info.linjer.join(', ')}</strong>
           <span>
             {info.intervall_min ? `Hvert ${info.intervall_min}. min · ` : ''}ca. {info.reisetid_min} min
-            {#if info.neste.length}· neste {info.neste.join(', ')}{/if}
+            {#if info.neste.length}· {info.dag ? info.dag : 'neste'} {info.neste.join(', ')}{/if}
           </span>
         </div>
       </div>
+    {/if}
+    {#if forh.buss_for_tog}
+      <p class="forh nei">
+        <Ikon navn="knirk" str={18} />
+        <span>
+          Akkurat nå går det buss for tog{forh.buss_for_tog.length ? ` (${forh.buss_for_tog.join(', ')})` : ''}.
+          Du kan legge til strekningen likevel.
+        </span>
+      </p>
     {/if}
   {/if}
 

@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 0.1.2
+
+- Avganger blir stående til toget faktisk har gått fra perrongen, ikke bare til det er for sent å gå hjemmefra. Da kan du følge med mens du går.
+- Ny rad «På vei?» i statuskortet: når toget går, spor og ankomst, og om det blir forsinket eller innstilt mens du går.
+- Anbefalingen gjelder fortsatt bare tog du rekker hjemmefra.
+
 ## 0.1.1
 
 - Begge valgene («Skynd deg» og «Gå rolig») vises nå helt til den første avgangen forsvinner, også i det siste minuttet når det står «Gå nå!».

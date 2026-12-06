@@ -1,5 +1,10 @@
 # Endringslogg
 
+## 0.3.1
+
+- Pila mellom stasjonene på Nå-siden er nå en knapp: «Brakerøya ⇄ Oslo S». Trykk på den for å snu retningen. Trykk på et stasjonsnavn for å velge strekning, eller sveip på navnet som før. Pila er bare en knapp når strekningen finnes i begge retninger.
+- Lange strekningsnavn kortes av med … i stedet for å skyve knappene ut av skjermen.
+
 ## 0.3.0
 
 - **Ny Nå-side.** Det store statuspanelet er erstattet av én statuslinje, for eksempel «● Knirkefritt · ta 08:38, gå 08:20».

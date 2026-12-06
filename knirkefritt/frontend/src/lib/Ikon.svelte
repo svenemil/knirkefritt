@@ -7,6 +7,7 @@
     knirk: '<path d="M12 4 21 19.5H3Z"/><path d="M12 10v4"/><path d="M12 17h.01"/>',
     innstilt: '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>',
     ned: '<path d="m7 10 5 5 5-5"/>',
+    bytt: '<path d="M4 8h14M14 4l4 4-4 4"/><path d="M20 16H6M10 12l-4 4 4 4"/>',
     snu: '<path d="M8 4v16M4 8l4-4 4 4"/><path d="M16 20V4M20 16l-4 4-4-4"/>',
     sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     mane: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/>',

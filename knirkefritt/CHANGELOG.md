@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.1.3
+
+- Raden «På vei?» er fjernet fra statuskortet. Toget du er på vei til vises fortsatt i listen under («Toget går om 8 min»), med forsinkelse eller innstilling, til det har gått.
+
 ## 0.1.2
 
 - Avganger blir stående til toget faktisk har gått fra perrongen, ikke bare til det er for sent å gå hjemmefra. Da kan du følge med mens du går.

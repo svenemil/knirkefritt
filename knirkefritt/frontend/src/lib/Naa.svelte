@@ -31,17 +31,6 @@
       (a) => a.planlagt_avgang > anbefalt.planlagt_avgang && !a.innstilt && minutterTil(a.gaa_senest, naaTid) > 0,
     );
   });
-  // For sent å gå hjemmefra, men toget har ikke gått: vises så du kan følge med mens du går.
-  const paaVei = $derived(
-    gangtid && data
-      ? data.avganger.find(
-          (a) =>
-            (!anbefalt || a.planlagt_avgang < anbefalt.planlagt_avgang) && gaaStatus(a, naaTid).type === 'paa_vei',
-        )
-      : null,
-  );
-  const paaVeiOm = $derived(paaVei ? Math.max(0, minutterTil(paaVei.forventet_avgang, naaTid)) : 0);
-  const flereValg = $derived(Boolean(rolig || paaVei));
   const senereFremme = $derived(
     rolig ? Math.round((new Date(rolig.forventet_ankomst) - new Date(anbefalt.forventet_ankomst)) / 60000) : 0,
   );
@@ -148,33 +137,14 @@
         <p>Ta {data.dom.anbefalt} eller {klokke(rolig.planlagt_avgang)}</p>
       {:else}
         <p>{data.dom.undertekst}</p>
-        {#if gaa && gaa.om <= 60 && !paaVei}
+        {#if gaa && gaa.om <= 60}
           <span class="nedtelling {gaa.type}">{gaaTekst(gaa)}</span>
         {/if}
       {/if}
     </div>
-    {#if flereValg}
+    {#if rolig}
       <div class="valg" role="group" aria-label="Avganger">
-        {#if paaVei}
-          <div class="alt paa-vei" class:innstilt={paaVei.innstilt}>
-            <span class="etikett">På vei?</span>
-            <b class:strek={paaVei.innstilt || paaVei.forsinkelse_min > 0}>{klokke(paaVei.planlagt_avgang)}</b>
-            {#if paaVei.innstilt}
-              <span class="advarsel feil">Innstilt</span>
-            {:else if paaVei.forsinkelse_min > 0}
-              <b class="ny-tid">{klokke(paaVei.forventet_avgang)}</b>
-              <span class="advarsel">+{paaVei.forsinkelse_min} min</span>
-            {/if}
-            <span class="linje">
-              {#if paaVei.innstilt}
-                {paaVei.grunner.filter((g) => g !== 'Innstilt').join(' · ') || 'Toget går ikke'}
-              {:else}
-                {paaVeiOm > 0 ? `Går om ${paaVeiOm} min` : 'Går nå'}{paaVei.spor ? ` · spor ${paaVei.spor}` : ''} · fremme {klokke(paaVei.forventet_ankomst)}
-              {/if}
-            </span>
-          </div>
-        {/if}
-        {#if anbefalt && gaa && (rolig || paaVei)}
+        {#if anbefalt && gaa}
           <div class="alt" class:skynd={gaa.type !== 'rolig'}>
             <span class="etikett">{gaa.type === 'rolig' ? 'Gå rolig' : 'Skynd deg'}</span>
             <b>{data.dom.anbefalt}</b>
@@ -375,26 +345,6 @@
     font-size: 14px;
     font-style: normal;
     font-weight: 600;
-  }
-  .alt.paa-vei .etikett,
-  .alt.paa-vei .linje {
-    color: var(--aksent);
-  }
-  .alt.paa-vei .linje {
-    font-weight: 550;
-  }
-  .alt.innstilt .etikett,
-  .alt.innstilt .linje,
-  .advarsel.feil {
-    color: var(--bad);
-  }
-  .alt b.strek {
-    color: var(--dempet);
-    font-size: 17px;
-    text-decoration: line-through;
-  }
-  .alt b.ny-tid {
-    color: var(--warn);
   }
   .advarsel {
     color: var(--warn);

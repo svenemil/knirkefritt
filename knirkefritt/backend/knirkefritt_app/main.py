@@ -35,7 +35,7 @@ from .innstillinger import (
 )
 from .profil import AktivStrekning, aktiv_strekning, velg_strekning
 from .status import (
-    Avgang, Dom, Melding, del_opp, lag_dom, paa_vei, skynd_deg, staaplass, til_avgang,
+    Avgang, Dom, Melding, del_opp, lag_dom, paa_vei, skynd_deg, staaplass, til_avgang, til_melding,
 )
 
 TZ = ZoneInfo("Europe/Oslo")
@@ -97,13 +97,38 @@ def _aktiv_svar(innst: Innstillinger, aktiv: AktivStrekning) -> AktivSvar:
 
 
 async def _beregn(entur: EnturKlient, innst: Innstillinger, s: Strekning, tid: datetime):
-    """Henter avganger for én strekning og gir (hovedavganger, senere, dom, intervall i minutter)."""
+    """Henter avganger for én strekning og gir (hovedavganger, senere, dom, intervall i minutter, meldinger)."""
     mine = [t for v in innst.pendling.vinduer if v.strekning == s.id for t in v.mine_avganger]
     legs = await entur.direkte_reiser(s.fra, s.til, modus=s.transport)
+    if not legs and s.transport == "rail":
+        situasjoner = await entur.buss_for_tog(s.fra, s.til)
+        if situasjoner is not None:
+            return [], [], await _buss_for_tog_dom(entur, s, tid), None, \
+                [m for sit in situasjoner if (m := til_melding(sit))]
     alle = [til_avgang(leg, innst.terskel_forsinkelse_min, mine,
                        s.gangtid_min, s.gangtid_rask_min) for leg in legs]
     hoved, senere = del_opp(alle, tid)
-    return hoved, senere, lag_dom(alle, tid), _intervall(alle)
+    meldinger: dict[str, Melding] = {}
+    for a in hoved:
+        for m in a.meldinger:
+            meldinger.setdefault(m.id, m)
+    return hoved, senere, lag_dom(alle, tid), _intervall(alle), list(meldinger.values())
+
+
+async def _buss_for_tog_dom(entur: EnturKlient, s: Strekning, tid: datetime) -> Dom:
+    """Går det bare buss for tog: når går neste tog? Ser opptil en uke frem, fra kl. 04 hver dag.
+
+    Eksempel: Dom(status="knirk", tittel="Buss for tog", undertekst="neste vanlige tog man. 06:34")
+    """
+    for dager in range(1, 8):
+        start = datetime.combine(tid.date() + timedelta(days=dager), time(4), TZ)
+        legs = await entur.direkte_reiser(s.fra, s.til, antall=3, tid=start, modus="rail")
+        if legs:
+            avgang = datetime.fromisoformat(legs[0]["fromEstimatedCall"]["aimedDepartureTime"]).astimezone(TZ)
+            dag = "i morgen" if dager == 1 else DAGER[avgang.weekday()]
+            return Dom(status="knirk", tittel="Buss for tog", anbefalt=None,
+                       undertekst=f"neste vanlige tog {dag} {avgang:%H:%M}")
+    return Dom(status="knirk", tittel="Buss for tog", anbefalt=None, undertekst="ingen vanlige tog den neste uka")
 
 
 def _intervall(alle: list[Avgang]) -> int | None:
@@ -124,22 +149,17 @@ async def _hent_naa(request: Request, strekning_id: str | None) -> NaaSvar:
 
     s = innst.strekning(aktiv.strekning_id)
     try:
-        hoved, senere, dom, intervall = await _beregn(request.app.state.entur, innst, s, tid)
+        hoved, senere, dom, intervall, meldinger = await _beregn(request.app.state.entur, innst, s, tid)
     except EnturFeil as e:
         log.warning("%s", e)
         raise HTTPException(502, str(e)) from e
-
-    meldinger: dict[str, Melding] = {}
-    for a in hoved:
-        for m in a.meldinger:
-            meldinger.setdefault(m.id, m)
 
     return NaaSvar(
         strekning=_aktiv_svar(innst, aktiv),
         dom=dom,
         avganger=hoved,
         senere=senere,
-        meldinger=list(meldinger.values()),
+        meldinger=meldinger,
         oppdatert=tid,
         intervall_min=intervall,
         ofte=bool(innst.ofte_min and intervall and intervall <= innst.ofte_min),
@@ -237,7 +257,7 @@ async def api_forhandsvis(request: Request, fra: str, til: str):
         bft = await entur.buss_for_tog(fra, til)
         if bft is None and legs:
             return svar
-        svar["buss_for_tog"] = bft
+        svar["buss_for_tog"] = None if bft is None else [m.tittel for sit in bft if (m := til_melding(sit))]
         # Ingenting nå, eller buss for tog: hvordan ser det ut på en vanlig hverdag?
         for tid in _neste_hverdagsmorgener(naa()):
             senere = await entur.direkte_reiser(fra, til, antall=20, tid=tid,
@@ -289,7 +309,7 @@ async def api_oversikt(request: Request):
 
     async def en(s: Strekning) -> dict:
         try:
-            _, _, dom, _ = await _beregn(request.app.state.entur, innst, s, tid)
+            _, _, dom, _, _ = await _beregn(request.app.state.entur, innst, s, tid)
             return {"par": s.par, "strekning": s.id, "status": dom.status, "anbefalt": dom.anbefalt}
         except EnturFeil:
             return {"par": s.par, "strekning": s.id, "status": "ukjent", "anbefalt": None}

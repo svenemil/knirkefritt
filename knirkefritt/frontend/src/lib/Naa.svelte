@@ -49,6 +49,9 @@
     if (raskt) {
       return { type: 'knirk', tittel: 'Skynd deg', tekst: `ta ${klokke(raskt.planlagt_avgang)}, gå senest ${klokke(raskt.gaa_senest_rask)}` };
     }
+    if (!synlige.length && data.dom?.tittel === 'Buss for tog') {
+      return { type: 'knirk', tittel: data.dom.tittel, tekst: data.dom.undertekst };
+    }
     return { type: 'innstilt', tittel: synlige.length ? 'Ingen tog du rekker' : 'Ingen avganger', tekst: '' };
   });
 

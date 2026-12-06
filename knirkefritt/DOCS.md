@@ -163,11 +163,12 @@ I Home Assistant finner du det samme i `rolig_alternativ`, og `beskrivelse` blir
 
 ### På vei til stasjonen
 
-Når det er for sent å gå hjemmefra til et tog, forsvinner det ikke. Det blir stående til det har gått fra perrongen, slik at du kan følge med mens du går:
+Når det er for sent å gå hjemmefra til et tog, forsvinner det ikke fra listen. Det blir stående til det har gått fra perrongen, slik at du kan følge med mens du går. Statuskortet øverst anbefaler bare tog du rekker hjemmefra.
 
 ```
-PÅ VEI?   08:08  08:13  +5 min      Går om 10 min · spor 2 · fremme 08:46
-GÅ ROLIG  08:38                     Gå 08:20 · om 17 min · fremme 09:11
+08:08 → 08:13   ⚠ +5 min
+                Toget går om 10 min
+                Spor 2 · R13 · fremme 08:46
 ```
 
 I Home Assistant ligger dette i `paa_vei` (`null` når det ikke finnes noe slikt tog):

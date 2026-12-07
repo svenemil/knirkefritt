@@ -1,12 +1,14 @@
 <script>
   import Ikon from './Ikon.svelte';
   import Belegg from './Belegg.svelte';
-  import { klokke, gaaStatus, gaaTekst, trangTittel } from './api.js';
+  import { klokke, gaaStatus, gaaTekst, trangTittel, erKortTogMelding } from './api.js';
 
   let { a, kompakt = false, ofte = false, transport = 'rail', gangtid = 0, naa = new Date(), merke = null } = $props();
 
   const MERKE = { knirkefritt: 'Knirkefritt', halvknirk: 'Halvknirk', skynd: 'Skynd deg' };
   const merkeTekst = $derived(merke === 'staaplass' ? trangTittel(a) : MERKE[merke]);
+  let visKort = $state(false);
+  const kortForklaring = $derived(a.meldinger.find(erKortTogMelding)?.tekst);
   const kort = $derived(a.kort_tog && !a.innstilt ? (a.vogner ? `${a.vogner} vogner` : 'kort tog') : null);
 
   const IKON = { knirkefritt: 'ok', knirk: 'knirk', innstilt: 'innstilt' };
@@ -27,7 +29,7 @@
 {#if ofte}
   <li class="avgang ofte {a.status} {merke ? `m-${merke}` : ''}">
     <span class="tid planlagt" class:strek={a.innstilt}>{klokke(a.planlagt_avgang)}</span>
-    <span class="linje">{linje}{#if kort}<span class="kort-tog etter">· kort tog</span>{/if}</span>
+    <span class="linje">{linje}{#if kort}<button class="kort-tog etter" onclick={() => (visKort = !visKort)}>· kort tog</button>{/if}</span>
     <span class="status">
       <span class="ikon"><Ikon navn={IKON[a.status]} str={16} /></span>
       {#if a.status !== 'knirkefritt'}<span class="grunn">{a.innstilt ? 'Innstilt' : tekst}</span>{/if}
@@ -35,6 +37,7 @@
     {#if gaa}
       <span class="gaa-liten {gaa.type}">{gaa.type === 'rolig' ? `gå ${gaa.tid}` : gaa.type === 'paa_vei' ? `om ${gaa.om} min` : 'skynd deg'}</span>
     {/if}
+    {#if visKort && kortForklaring}<p class="forklaring">{kortForklaring}</p>{/if}
   </li>
 {:else}
 <li class="avgang {a.status} {merke ? `m-${merke}` : ''}" class:kompakt>
@@ -47,7 +50,7 @@
       <span class="ikon"><Ikon navn={IKON[a.status]} str={kompakt ? 16 : 18} /></span>
       <span class:grunn={kompakt}>{tekst}</span>
       {#if merkeTekst}<span class="merke">{merkeTekst}</span>{/if}
-      {#if kompakt && kort}<span class="kort-tog">kort tog</span>{/if}
+      {#if kompakt && kort}<button class="kort-tog" onclick={() => (visKort = !visKort)} aria-expanded={visKort}>kort tog</button>{/if}
       {#if kompakt && a.belegg}<span class="belegg-liten"><Belegg belegg={a.belegg} /></span>{/if}
       {#if kompakt && gaa}
         <span class="gaa-liten {gaa.type}">{gaa.type === 'rolig' ? `gå ${gaa.tid}` : gaa.type === 'paa_vei' ? `går om ${gaa.om} min` : 'skynd deg'}</span>
@@ -61,10 +64,11 @@
     {#if !kompakt}
       <div class="detaljer">
         {a.innstilt && a.meldinger[0] ? `${detaljer} · ${a.meldinger[0].tittel}` : detaljer}
-        {#if kort}· <span class="kort-tog">{kort}</span>{/if}
+        {#if kort}· <button class="kort-tog" onclick={() => (visKort = !visKort)} aria-expanded={visKort}>{kort}</button>{/if}
         {#if a.belegg && !a.innstilt}· <Belegg belegg={a.belegg} />{/if}
       </div>
     {/if}
+    {#if visKort && kortForklaring && !ofte}<p class="forklaring">{kortForklaring}</p>{/if}
   </div>
 </li>
 {/if}
@@ -83,6 +87,9 @@
   .kompakt {
     padding: 10px 0;
     align-items: center;
+  }
+  .kompakt:has(.forklaring) {
+    align-items: flex-start;
   }
 
   .tid {
@@ -247,6 +254,27 @@
   .kort-tog {
     color: var(--warn);
     font-weight: 550;
+  }
+  button.kort-tog {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-weight: 550;
+    color: var(--warn);
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .forklaring {
+    flex-basis: 100%;
+    margin: 6px 0 0;
+    color: var(--dempet);
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .ofte {
+    flex-wrap: wrap;
   }
   .kort-tog.etter {
     margin-left: 0.3em;

@@ -23,12 +23,13 @@ KATEGORIER = {
 }
 
 SPORRING = """
-query Reiser($fra: String!, $til: String!, $antall: Int!, $tid: DateTime) {
+query Reiser($fra: String!, $til: String!, $antall: Int!, $tid: DateTime, $vindu: Int) {
   trip(
     from: {place: $fra}
     to: {place: $til}
     dateTime: $tid
     numTripPatterns: $antall
+    searchWindow: $vindu
     modes: {transportModes: [MODUSER]}
     includeRealtimeCancellations: true
     includePlannedCancellations: true
@@ -114,8 +115,10 @@ class EnturKlient:
         if treff and _time.monotonic() - treff[0] < levetid:
             return treff[1]
 
+        # Uten søkevindu velger Entur et kort vindu selv (bare tre tog fra Brakerøya). Fire timer
+        # dekker listen frem til pendlervinduet slutter; antall begrenser når det går ofte.
         variabler = {"fra": fra, "til": til, "antall": antall,
-                     "tid": tid.isoformat() if tid else None}
+                     "tid": tid.isoformat() if tid else None, "vindu": 240}
         try:
             sporring = SPORRING.replace("MODUSER", moduser_gql)
             svar = await self._http.post(URL, json={"query": sporring, "variables": variabler})

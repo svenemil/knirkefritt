@@ -121,6 +121,9 @@ export const TRANGT = new Set(['staaplass', 'fullt']);
 export const erTrangt = (a) => TRANGT.has(a.belegg) || (a.kort_tog && a.belegg !== 'mye_plass');
 /** Kort tog med mye plass: kan fortsatt anbefales, men er halvknirk. */
 export const erHalvknirk = (a) => a.kort_tog && a.belegg === 'mye_plass';
+/** Vy sitt varsel om kort tog. Det vises på avgangen, ikke som eget panel. */
+export const erKortTogMelding = (m) => ['færre vogner', 'fewer carriages'].includes(m.tittel.trim().toLowerCase());
+
 /** «Fullt», «Ståplass» eller «Kort tog». */
 export const trangTittel = (a) => ({ fullt: 'Fullt', staaplass: 'Ståplass' })[a.belegg] ?? 'Kort tog';
 

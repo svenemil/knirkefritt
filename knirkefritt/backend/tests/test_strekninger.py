@@ -136,3 +136,18 @@ def test_buss_for_tog_gir_neste_tog():
     s = Strekning(id="sande-oslo-s", fra="A", fra_navn="Sande", til="B", til_navn="Oslo S")
     dom = asyncio.run(_buss_for_tog_dom(Entur(), s, datetime(2026, 12, 6, 22, 30, tzinfo=TZ)))
     assert (dom.status, dom.tittel, dom.undertekst) == ("knirk", "Buss for tog", "neste vanlige tog ons. 05:35")
+
+
+def test_horisont_folger_pendlervinduet():
+    from datetime import datetime, time
+    from knirkefritt_app.innstillinger import Innstillinger, Pendling, Strekning, Tidsvindu
+    from knirkefritt_app.main import TZ, _horisont
+
+    s = Strekning(id="a-b", fra="A", fra_navn="A", til="B", til_navn="B")
+    innst = Innstillinger(strekninger=[s], pendling=Pendling(vinduer=[
+        Tidsvindu(navn="morgen", strekning="a-b", fra=time(5), til=time(11))]))
+    mandag = lambda k: datetime(2026, 12, 7, k, 30, tzinfo=TZ)  # noqa: E731
+    assert _horisont(innst, s, mandag(5)).hour == 8   # 3 timer frem
+    assert _horisont(innst, s, mandag(10)).hour == 11  # vinduet slutter
+    annen = Strekning(id="annen", fra="A", fra_navn="A", til="B", til_navn="B")
+    assert _horisont(innst, annen, mandag(10)) == mandag(13)

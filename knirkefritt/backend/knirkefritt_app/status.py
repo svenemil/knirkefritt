@@ -283,19 +283,23 @@ def staaplass(avganger: list[Avgang], naa: datetime) -> list[Avgang]:
             and (rolig is None or a.planlagt_avgang < rolig.planlagt_avgang)]
 
 
-def del_opp(avganger: list[Avgang], naa: datetime, antall_senere: int = 4) -> tuple[list[Avgang], list[Avgang]]:
+def del_opp(avganger: list[Avgang], naa: datetime, antall_senere: int = 4,
+            til: datetime | None = None, maks_senere: int = 8) -> tuple[list[Avgang], list[Avgang]]:
     """Deler avganger som ikke har gått i (hovedliste, senere), sortert etter avgangstid.
 
     Hovedlisten går til og med den knirkefrie avgangen, så alt før den vises med detaljer:
     tog du er på vei til, tog du må skynde deg til, tog med ståplass og innstilte tog.
-    Senere vises kompakt.
+    Senere vises kompakt: minst `antall_senere`, og alle som går før `til`, men høyst `maks_senere`
+    (går det ofte, blir listen ellers veldig lang).
     """
     alle = sorted(ikke_gaatt(avganger, naa), key=lambda a: a.planlagt_avgang)
     rolig = knirkefri(alle, naa)
     if rolig is None:
         return alle[:6], []
     i = alle.index(rolig) + 1
-    return alle[:i], alle[i:i + antall_senere]
+    senere = [a for n, a in enumerate(alle[i:])
+              if n < antall_senere or (til is not None and a.planlagt_avgang <= til)]
+    return alle[:i], senere[:maks_senere]
 
 
 def _gaa_tekst(a: Avgang) -> str:

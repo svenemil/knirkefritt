@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 0.4.6
+
+- **Flere avganger under Senere:** Listen viser avgangene frem til pendlervinduet for strekningen slutter, men høyst 3 timer frem. Uten vindu viser den 3 timer frem. Den viser minst 4 og høyst 8 avganger. Har du et morgenvindu 05:00–11:00 og åpner appen 08:00, ser du for eksempel avgangene fra Brakerøya frem til 10:38.
+- Entur får nå et søkevindu på fire timer. Før valgte Entur et kort vindu selv og ga bare tre tog fra Brakerøya.
+- **Kort tog uten eget panel:** «Færre vogner» står på avgangen. Trykk på «kort tog» eller «5 av 10 vogner» for å se Vy sin forklaring.
+
 ## 0.4.5
 
 - **Kort tog:** Når Vy melder «Færre vogner» på en avgang, ser du det på selve avgangen, for eksempel «5 av 10 vogner» i oransje. Når det går ofte, står det «kort tog».

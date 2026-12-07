@@ -4,7 +4,7 @@
   import Avgang from './Avgang.svelte';
   import Transport from './Transport.svelte';
   import StrekningsArk from './StrekningsArk.svelte';
-  import { hentNaa, lagretNaa, klokke, minutterTil, merkAvganger, hentInnstillinger, velgStrekning, erHalvknirk, trangTittel } from './api.js';
+  import { hentNaa, lagretNaa, klokke, minutterTil, merkAvganger, hentInnstillinger, velgStrekning, erHalvknirk, trangTittel, erKortTogMelding } from './api.js';
   import { tema } from './tema.svelte.js';
 
   const OPPDATER_HVERT_MS = 30_000;
@@ -31,7 +31,7 @@
 
   const erFelles = (m) => m.hendelse && !m.avganger?.length;
   const felles = $derived(data ? data.meldinger.filter(erFelles) : []);
-  const andre = $derived(data ? data.meldinger.filter((m) => !erFelles(m)) : []);
+  const andre = $derived(data ? data.meldinger.filter((m) => !erFelles(m) && !erKortTogMelding(m)) : []);
 
   /** Statuslinjen øverst: går morgenen uten knirk? */
   const status = $derived.by(() => {

@@ -288,3 +288,12 @@ def test_hendelse_pa_alle_avganger_star_ikke_pa_radene():
                                   til_avgang(leg("08:38", situasjoner=[spor]), 3, [])])
     assert [(a.status, a.grunner) for a in alle] == [("knirk", ["+6 min"]), ("knirkefritt", [])]
     assert samle_meldinger(alle)[0].avganger == []  # vises én gang, øverst
+
+
+def test_senere_viser_avganger_frem_til_horisonten():
+    alle = [til_avgang(leg(t), 3, [], 18, 11) for t in
+            ("08:08", "08:38", "09:08", "09:38", "10:08", "10:38", "11:08", "11:38")]
+    hoved, senere = del_opp(alle, KL("07:30"))
+    assert [a.tid for a in senere] == ["08:38", "09:08", "09:38", "10:08"]  # minst 4, som før
+    _, senere = del_opp(alle, KL("07:30"), til=KL("11:00"))
+    assert [a.tid for a in senere][-1] == "10:38"

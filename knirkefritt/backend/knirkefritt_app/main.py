@@ -100,7 +100,7 @@ def _aktiv_svar(innst: Innstillinger, aktiv: AktivStrekning) -> AktivSvar:
 async def _beregn(entur: EnturKlient, innst: Innstillinger, s: Strekning, tid: datetime):
     """Henter avganger for én strekning og gir (hovedavganger, senere, dom, intervall i minutter, meldinger)."""
     mine = [t for v in innst.pendling.vinduer if v.strekning == s.id for t in v.mine_avganger]
-    legs = await entur.direkte_reiser(s.fra, s.til, modus=s.transport)
+    legs = await entur.direkte_reiser(s.fra, s.til, antall=20, modus=s.transport)
     if not legs and s.transport == "rail":
         situasjoner = await entur.buss_for_tog(s.fra, s.til)
         if situasjoner is not None:
@@ -108,8 +108,26 @@ async def _beregn(entur: EnturKlient, innst: Innstillinger, s: Strekning, tid: d
                 [m for sit in situasjoner if (m := til_melding(sit))]
     alle = uten_felles_hendelser([til_avgang(leg, innst.terskel_forsinkelse_min, mine,
                                              s.gangtid_min, s.gangtid_rask_min) for leg in legs])
-    hoved, senere = del_opp(alle, tid)
+    hoved, senere = del_opp(alle, tid, til=_horisont(innst, s, tid))
     return hoved, senere, lag_dom(alle, tid), _intervall(alle), samle_meldinger(hoved + senere)
+
+
+HORISONT = timedelta(hours=3)
+
+
+def _horisont(innst: Innstillinger, s: Strekning, tid: datetime) -> datetime:
+    """Hvor langt frem listen viser avganger: til pendlervinduet for strekningen slutter, høyst 3 timer.
+
+    Eksempel: morgenvindu 05:00–11:00, klokka er 05:30 → 08:30. Klokka er 10:00 → 11:00.
+    Uten vindu for strekningen i dag: 3 timer frem.
+    """
+    maks = tid + HORISONT
+    if tid.weekday() in innst.pendling.dager:
+        for v in sorted(innst.pendling.vinduer, key=lambda v: v.fra):
+            slutt = datetime.combine(tid.date(), v.til, TZ)
+            if v.strekning == s.id and slutt > tid:
+                return min(slutt, maks)
+    return maks
 
 
 async def _buss_for_tog_dom(entur: EnturKlient, s: Strekning, tid: datetime) -> Dom:

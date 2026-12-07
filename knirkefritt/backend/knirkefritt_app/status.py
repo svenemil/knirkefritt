@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta
 from typing import Literal
 
 from pydantic import BaseModel
 
-Status = Literal["knirkefritt", "knirk", "innstilt"]
+Status = Literal["knirkefritt", "halvknirk", "knirk", "innstilt"]  # halvknirk brukes bare i Dom
 Belegg = Literal["mye_plass", "faa_seter", "staaplass", "fullt"]
 
 # Entur/SIRI occupancyStatus → vårt belegg. noData og ukjente verdier blir None.
@@ -22,8 +23,14 @@ BELEGG: dict[str, Belegg] = {
 }
 TRANGT: set[str] = {"staaplass", "fullt"}
 
+# Vy melder kortere tog som en situasjon på avgangen: «Færre vogner», med
+# «… kjører dessverre med 5 vogner i stedet for 10 vogner» i beskrivelsen.
+KORT_TOG_TITLER = {"færre vogner", "fewer carriages"}
+_VOGNER = re.compile(r"(\d+)\s+vogner\s+i stedet for\s+(\d+)", re.IGNORECASE)
+
 TITLER: dict[Status, str] = {
     "knirkefritt": "Knirkefritt",
+    "halvknirk": "Halvknirk",
     "knirk": "Litt knirk",
     "innstilt": "Stopp",
 }
@@ -34,6 +41,7 @@ class Melding(BaseModel):
     tittel: str
     tekst: str | None = None
     hendelse: bool  # True = akutt hendelse, False = generell info
+    avganger: list[str] = []  # avgangene meldingen gjelder, «HH:MM»
 
 
 class Avgang(BaseModel):
@@ -55,6 +63,8 @@ class Avgang(BaseModel):
     gaa_senest: datetime  # forventet avgang minus gangtid i vanlig tempo
     gaa_senest_rask: datetime  # forventet avgang minus gangtid når du skynder deg
     belegg: Belegg | None = None  # der du går på; avgjør om du får sitteplass
+    kort_tog: bool = False  # færre vogner enn vanlig
+    vogner: str | None = None  # «5 av 10», når Vy oppgir det
 
     @property
     def tid(self) -> str:
@@ -106,6 +116,7 @@ def til_avgang(leg: dict, terskel_min: int, mine_avganger: list[str],
     innstilt = bool(fra.get("cancellation") or til.get("cancellation"))
 
     meldinger = [m for s in leg.get("situations") or [] if (m := til_melding(s))]
+    kort_tog, vogner = _kort_tog(meldinger)
 
     grunner: list[str] = []
     if innstilt:
@@ -138,9 +149,74 @@ def til_avgang(leg: dict, terskel_min: int, mine_avganger: list[str],
         meldinger=meldinger,
         gaa_senest=forventet - timedelta(minutes=gangtid_min),
         belegg=BELEGG.get(fra.get("occupancyStatus") or ""),
+        kort_tog=kort_tog,
+        vogner=vogner,
         gaa_senest_rask=forventet - timedelta(
             minutes=gangtid_min if gangtid_rask_min is None else gangtid_rask_min),
     )
+
+
+def _kort_tog(meldinger: list[Melding]) -> tuple[bool, str | None]:
+    """Kjører avgangen med færre vogner enn vanlig? Gir (kort_tog, «5 av 10» eller None)."""
+    for m in meldinger:
+        if m.tittel.strip().lower() in KORT_TOG_TITLER:
+            treff = _VOGNER.search(m.tekst or "")
+            return True, f"{treff[1]} av {treff[2]}" if treff else None
+    return False, None
+
+
+def trangt(a: Avgang) -> bool:
+    """Gir avgangen en knirkete tur? Ståplass eller fullt, eller kort tog uten mye plass.
+
+    Kort tog med mye plass er bare halvknirk: det kan fortsatt anbefales.
+    """
+    return a.belegg in TRANGT or (a.kort_tog and a.belegg != "mye_plass")
+
+
+def trang_tittel(a: Avgang) -> str:
+    """«Fullt», «Ståplass» eller «Kort tog»: det verste som gjelder."""
+    return {"fullt": "Fullt", "staaplass": "Ståplass"}.get(a.belegg or "", "Kort tog")
+
+
+def halvknirk(a: Avgang) -> bool:
+    return a.kort_tog and a.belegg == "mye_plass"
+
+
+def uten_felles_hendelser(avganger: list[Avgang]) -> list[Avgang]:
+    """Fjerner hendelser som gjelder alle avgangene fra grunnene på hver avgang.
+
+    «Færre spor: Oslo S» på alle togene sier noe om strekningen, ikke om ett tog. Den vises
+    én gang øverst (via meldingene), og radene viser «I rute» eller forsinkelsen.
+    """
+    if len(avganger) < 2:
+        return avganger
+    felles = set.intersection(*({m.tittel for m in a.meldinger if m.hendelse} for a in avganger))
+    if not felles:
+        return avganger
+    ut = []
+    for a in avganger:
+        grunner = [g for g in a.grunner if g not in felles]
+        status = a.status if a.innstilt else ("knirk" if grunner else "knirkefritt")
+        ut.append(a.model_copy(update={"grunner": grunner, "status": status}))
+    return ut
+
+
+def samle_meldinger(avganger: list[Avgang]) -> list[Melding]:
+    """Én melding per tittel, med avgangene den gjelder.
+
+    Eksempel: to «Færre vogner»-situasjoner på 05:38 og 06:38 → Melding(tittel="Færre vogner",
+              avganger=["05:38", "06:38"])
+    """
+    samlet: dict[str, Melding] = {}
+    for a in avganger:
+        for m in a.meldinger:
+            felles = samlet.setdefault(m.tittel, m.model_copy(update={"avganger": []}))
+            if a.tid not in felles.avganger:
+                felles.avganger.append(a.tid)
+    # Gjelder den alle avgangene, er det ingen vits å liste dem
+    alle = {a.tid for a in avganger}
+    return [m.model_copy(update={"avganger": []}) if len(alle) > 1 and set(m.avganger) == alle else m
+            for m in samlet.values()]
 
 
 def _hel(naa: datetime) -> datetime:
@@ -185,7 +261,7 @@ def knirkefri(avganger: list[Avgang], naa: datetime) -> Avgang | None:
     Litt forsinkelse gjør ikke morgenen knirkete: den vises i listen, men endrer ikke valget.
     Ståplass gjør det: 30 minutter stående er en dårlig start på dagen.
     """
-    return next((a for a in avganger if _rekkes_rolig(a, naa) and a.belegg not in TRANGT), None)
+    return next((a for a in avganger if _rekkes_rolig(a, naa) and not trangt(a)), None)
 
 
 def skynd_deg(avganger: list[Avgang], naa: datetime) -> list[Avgang]:
@@ -198,11 +274,12 @@ def skynd_deg(avganger: list[Avgang], naa: datetime) -> list[Avgang]:
 
 
 def staaplass(avganger: list[Avgang], naa: datetime) -> list[Avgang]:
-    """Avganger før den knirkefrie som du rekker (rolig eller ved å skynde deg), men med ståplass."""
+    """Avganger før den knirkefrie som du rekker (rolig eller ved å skynde deg), men med ståplass
+    eller kort tog uten mye plass."""
     rolig = knirkefri(avganger, naa)
     hel = _hel(naa)
     return [a for a in avganger
-            if not a.innstilt and a.belegg in TRANGT and a.gaa_senest_rask >= hel
+            if not a.innstilt and trangt(a) and a.gaa_senest_rask >= hel
             and (rolig is None or a.planlagt_avgang < rolig.planlagt_avgang)]
 
 
@@ -229,20 +306,26 @@ def lag_dom(avganger: list[Avgang], naa: datetime) -> Dom:
     """Samlet vurdering: går morgenen din uten knirk?
 
     - knirkefritt: det finnes et tog du rekker uten å løpe og får sitteplass på («få seter» nevnes)
-    - knirk: bare tog med ståplass, eller tog du må skynde deg til
+    - halvknirk: som knirkefritt, men toget er kort (færre vogner), selv om det er mye plass
+    - knirk: bare tog med ståplass eller kort tog uten mye plass, eller tog du må skynde deg til
     - innstilt: ingen tog du rekker
     """
     alle = ikke_gaatt(avganger, naa)
     rolig = knirkefri(alle, naa)
+    if rolig and halvknirk(rolig):
+        vogner = f" ({rolig.vogner} vogner)" if rolig.vogner else ""
+        return Dom(status="halvknirk", tittel=TITLER["halvknirk"], anbefalt=rolig.tid,
+                   undertekst=f"{_gaa_tekst(rolig)} · kort tog{vogner}, mye plass",
+                   gaa_senest=f"{rolig.gaa_senest:%H:%M}", gaa_senest_rask=f"{rolig.gaa_senest_rask:%H:%M}")
     if rolig:
         tekst = _gaa_tekst(rolig) + (" · få seter" if rolig.belegg == "faa_seter" else "")
         return Dom(status="knirkefritt", tittel=TITLER["knirkefritt"], anbefalt=rolig.tid, undertekst=tekst,
                    gaa_senest=f"{rolig.gaa_senest:%H:%M}", gaa_senest_rask=f"{rolig.gaa_senest_rask:%H:%M}")
-    trangt = next((a for a in alle if _rekkes_rolig(a, naa)), None)
-    if trangt:
-        return Dom(status="knirk", tittel="Fullt" if trangt.belegg == "fullt" else "Ståplass",
-                   anbefalt=trangt.tid, undertekst=_gaa_tekst(trangt),
-                   gaa_senest=f"{trangt.gaa_senest:%H:%M}", gaa_senest_rask=f"{trangt.gaa_senest_rask:%H:%M}")
+    trang = next((a for a in alle if _rekkes_rolig(a, naa)), None)
+    if trang:
+        return Dom(status="knirk", tittel=trang_tittel(trang),
+                   anbefalt=trang.tid, undertekst=_gaa_tekst(trang),
+                   gaa_senest=f"{trang.gaa_senest:%H:%M}", gaa_senest_rask=f"{trang.gaa_senest_rask:%H:%M}")
     raske = skynd_deg(alle, naa)
     if raske:
         a = raske[0]

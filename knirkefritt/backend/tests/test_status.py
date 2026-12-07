@@ -231,3 +231,60 @@ def test_bare_staaplass_igjen_gir_knirk():
 
 def test_uten_beleggsdata_er_alt_som_for():
     assert lag_dom(tog_b("08:08"), KL("07:40")).anbefalt == "08:08"
+
+
+# ---------- kort tog ----------
+from knirkefritt_app.status import samle_meldinger, staaplass  # noqa: E402
+
+FAERRE = {"id": "s1", "reportType": "general",
+          "summary": [{"value": "Færre vogner", "language": "no"}, {"value": "Fewer carriages", "language": "en"}],
+          "description": [{"value": "Denne avgangen kjører dessverre med 5 vogner i stedet for 10 vogner. "
+                                    "Dette skyldes at vi mangler et togsett.", "language": "no"}]}
+
+
+def kort(avgang, belegg):
+    return til_avgang(leg(avgang, situasjoner=[FAERRE], belegg=belegg), 3, [], 18, 11)
+
+
+def test_faerre_vogner_gir_kort_tog():
+    a = kort("08:08", "manySeatsAvailable")
+    assert (a.kort_tog, a.vogner, a.status) == (True, "5 av 10", "knirkefritt")
+
+
+def test_kort_tog_med_mye_plass_er_halvknirk():
+    alle = [kort("08:08", "manySeatsAvailable"), til_avgang(leg("08:38"), 3, [], 18, 11)]
+    dom = lag_dom(alle, KL("07:30"))
+    assert (dom.status, dom.tittel, dom.anbefalt) == ("halvknirk", "Halvknirk", "08:08")
+    assert dom.undertekst == "Ta 08:08, gå 07:50 · kort tog (5 av 10 vogner), mye plass"
+
+
+def test_kort_tog_uten_mye_plass_hoppes_over():
+    for belegg in ("fewSeatsAvailable", None):
+        alle = [kort("08:08", belegg), til_avgang(leg("08:38"), 3, [], 18, 11)]
+        assert knirkefri(alle, KL("07:30")).tid == "08:38"
+        assert [a.tid for a in staaplass(alle, KL("07:30"))] == ["08:08"]
+    dom = lag_dom([kort("08:08", "fewSeatsAvailable")], KL("07:30"))
+    assert (dom.status, dom.tittel) == ("knirk", "Kort tog")
+
+
+def test_meldinger_samles_per_tittel_med_avganger():
+    andre = FAERRE | {"id": "s2"}
+    alle = [kort("08:08", None), til_avgang(leg("08:38", situasjoner=[andre]), 3, []),
+            til_avgang(leg("09:08"), 3, [])]
+    [m] = samle_meldinger(alle)
+    assert (m.tittel, m.avganger) == ("Færre vogner", ["08:08", "08:38"])
+
+
+def test_melding_for_alle_avganger_lister_dem_ikke():
+    spor = {"id": "s3", "reportType": "general", "summary": [{"value": "Færre spor: Oslo S", "language": "no"}]}
+    alle = [til_avgang(leg(t, situasjoner=[spor]), 3, []) for t in ("08:08", "08:38")]
+    assert samle_meldinger(alle)[0].avganger == []
+
+
+def test_hendelse_pa_alle_avganger_star_ikke_pa_radene():
+    from knirkefritt_app.status import uten_felles_hendelser
+    spor = {"id": "s4", "reportType": "incident", "summary": [{"value": "Færre spor: Oslo S", "language": "no"}]}
+    alle = uten_felles_hendelser([til_avgang(leg("08:08", "08:14", situasjoner=[spor]), 3, []),
+                                  til_avgang(leg("08:38", situasjoner=[spor]), 3, [])])
+    assert [(a.status, a.grunner) for a in alle] == [("knirk", ["+6 min"]), ("knirkefritt", [])]
+    assert samle_meldinger(alle)[0].avganger == []  # vises én gang, øverst

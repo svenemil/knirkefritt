@@ -4,7 +4,7 @@
   import Avgang from './Avgang.svelte';
   import Transport from './Transport.svelte';
   import StrekningsArk from './StrekningsArk.svelte';
-  import { hentNaa, lagretNaa, klokke, minutterTil, merkAvganger, hentInnstillinger, velgStrekning } from './api.js';
+  import { hentNaa, lagretNaa, klokke, minutterTil, merkAvganger, hentInnstillinger, velgStrekning, erHalvknirk, trangTittel } from './api.js';
   import { tema } from './tema.svelte.js';
 
   const OPPDATER_HVERT_MS = 30_000;
@@ -29,10 +29,18 @@
   const skille = $derived(merking.knirkefri ? synlige.indexOf(merking.knirkefri) + 1 : synlige.length);
   const raskt = $derived(synlige.find((a) => merking.merke(a) === 'skynd'));
 
+  const erFelles = (m) => m.hendelse && !m.avganger?.length;
+  const felles = $derived(data ? data.meldinger.filter(erFelles) : []);
+  const andre = $derived(data ? data.meldinger.filter((m) => !erFelles(m)) : []);
+
   /** Statuslinjen øverst: går morgenen uten knirk? */
   const status = $derived.by(() => {
     const gaaTil = (a) => (gangtid ? `, gå ${klokke(a.gaa_senest)}` : '');
     const k = merking.knirkefri;
+    if (k && erHalvknirk(k)) {
+      const vogner = k.vogner ? ` (${k.vogner} vogner)` : '';
+      return { type: 'halvknirk', tittel: 'Halvknirk', tekst: `ta ${klokke(k.planlagt_avgang)}${gaaTil(k)} · kort tog${vogner}, mye plass` };
+    }
     if (k) {
       const seter = k.belegg === 'faa_seter' ? ' · få seter' : '';
       if (data.ofte) {
@@ -44,7 +52,7 @@
     }
     const t = merking.trangt;
     if (t) {
-      return { type: 'knirk', tittel: t.belegg === 'fullt' ? 'Fullt' : 'Ståplass', tekst: `ta ${klokke(t.planlagt_avgang)}${gaaTil(t)}` };
+      return { type: 'knirk', tittel: trangTittel(t), tekst: `ta ${klokke(t.planlagt_avgang)}${gaaTil(t)}` };
     }
     if (raskt) {
       return { type: 'knirk', tittel: 'Skynd deg', tekst: `ta ${klokke(raskt.planlagt_avgang)}, gå senest ${klokke(raskt.gaa_senest_rask)}` };
@@ -177,18 +185,23 @@
   {modusTekst(data?.strekning)}
 </p>
 
+{#snippet melding(m)}
+    <details class="kort melding" class:hendelse={m.hendelse}>
+      <summary><Ikon navn="info" str={18} /><span>{m.tittel}{#if m.avganger?.length}<span class="hvilke">· {m.avganger.join(', ')}</span>{/if}</span></summary>
+      {#if m.tekst}<p>{m.tekst}</p>{/if}
+    </details>
+{/snippet}
+
 {#if data}
   <p class="status {status.type}" aria-live="polite">
     <span class="prikk"></span><b>{status.tittel}</b>{#if status.tekst}<span>· {status.tekst}</span>{/if}
   </p>
 
+  <!-- Hendelser som gjelder alle avgangene står øverst, én gang, og ikke på hver rad -->
+  {#each felles as m (m.id)}{@render melding(m)}{/each}
+
   {#if data.ofte}
-    {#each data.meldinger as m (m.id)}
-      <details class="kort melding" class:hendelse={m.hendelse}>
-        <summary><Ikon navn="info" str={18} /><span>{m.tittel}</span></summary>
-        {#if m.tekst}<p>{m.tekst}</p>{/if}
-      </details>
-    {/each}
+    {#each andre as m (m.id)}{@render melding(m)}{/each}
     <ul class="kort liste">
       {#each synlige.slice(0, 6) as a (a.id)}
         <Avgang {a} ofte transport={data.strekning.transport} {gangtid} naa={naaTid} merke={merking.merke(a)} />
@@ -201,12 +214,7 @@
     {/each}
   </ul>
 
-  {#each data.meldinger as m (m.id)}
-    <details class="kort melding" class:hendelse={m.hendelse}>
-      <summary><Ikon navn="info" str={18} /><span>{m.tittel}</span></summary>
-      {#if m.tekst}<p>{m.tekst}</p>{/if}
-    </details>
-  {/each}
+  {#each andre as m (m.id)}{@render melding(m)}{/each}
 
   {#if synlige.length > skille}
     <h2>Senere</h2>
@@ -374,11 +382,18 @@
     border-radius: 50%;
     background: var(--ok);
   }
-  .status.knirk b {
+  .status.knirk b,
+  .status.halvknirk b {
     color: var(--warn);
   }
-  .status.knirk .prikk {
+  .status.knirk .prikk,
+  .status.halvknirk .prikk {
     background: var(--warn);
+  }
+  .melding .hvilke {
+    margin-left: 0.3em;
+    color: var(--dempet);
+    font-weight: 400;
   }
   .status.innstilt b {
     color: var(--bad);

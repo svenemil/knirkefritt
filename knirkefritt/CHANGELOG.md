@@ -1,5 +1,14 @@
 # Endringslogg
 
+## 0.4.5
+
+- **Kort tog:** Når Vy melder «Færre vogner» på en avgang, ser du det på selve avgangen, for eksempel «5 av 10 vogner» i oransje. Når det går ofte, står det «kort tog».
+- **Halvknirk:** Et kort tog med mye plass kan fortsatt anbefales, men statuslinjen sier «Halvknirk», og avgangen får merket HALVKNIRK. Et kort tog med få seter eller ukjent belegg er knirk. Det hoppes over på samme måte som ståplass, og får merket KORT TOG.
+- **Varsler med avganger:** Varsler med samme tittel slås sammen, og panelet viser hvilke avganger de gjelder, for eksempel «Færre vogner · 05:38, 06:38». Gjelder varselet alle avgangene, vises ingen tider.
+- **Home Assistant:** `/api/ha` har `status: halvknirk` og feltene `kort_tog` og `vogner` (for den anbefalte avgangen og per avgang). Under `staaplass_alternativ` står `grunn`. Meldingene har tidene i parentes.
+- **Felles avvik øverst:** En hendelse som gjelder alle avgangene, for eksempel «Færre spor: Oslo S», vises én gang rett under statuslinjen. Radene viser «I rute» eller forsinkelsen, slik at det som gjelder ett tog, som «5 av 10 vogner», ikke drukner.
+- Rettet: `skynd_deg` i `/api/ha` ble `true` når status var «Ståplass».
+
 ## 0.4.4
 
 - Statuslinjen bryter nå lang tekst over to linjer, slik at tidspunktet ikke blir kuttet. Før kunne for eksempel «Buss for tog · neste vanlige tog i morgen 05:35» bli kuttet på smale skjermer, og tittelen ble delt i to.

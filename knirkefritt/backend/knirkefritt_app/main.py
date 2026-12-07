@@ -35,7 +35,8 @@ from .innstillinger import (
 )
 from .profil import AktivStrekning, aktiv_strekning, velg_strekning
 from .status import (
-    Avgang, Dom, Melding, del_opp, lag_dom, paa_vei, skynd_deg, staaplass, til_avgang, til_melding,
+    Avgang, Dom, Melding, del_opp, lag_dom, paa_vei, samle_meldinger, skynd_deg, staaplass, til_avgang,
+    til_melding, trang_tittel,
 )
 
 TZ = ZoneInfo("Europe/Oslo")
@@ -108,11 +109,7 @@ async def _beregn(entur: EnturKlient, innst: Innstillinger, s: Strekning, tid: d
     alle = [til_avgang(leg, innst.terskel_forsinkelse_min, mine,
                        s.gangtid_min, s.gangtid_rask_min) for leg in legs]
     hoved, senere = del_opp(alle, tid)
-    meldinger: dict[str, Melding] = {}
-    for a in hoved:
-        for m in a.meldinger:
-            meldinger.setdefault(m.id, m)
-    return hoved, senere, lag_dom(alle, tid), _intervall(alle), list(meldinger.values())
+    return hoved, senere, lag_dom(alle, tid), _intervall(alle), samle_meldinger(hoved + senere)
 
 
 async def _buss_for_tog_dom(entur: EnturKlient, s: Strekning, tid: datetime) -> Dom:
@@ -330,17 +327,18 @@ async def api_ha(request: Request):
     anbefalt = next((a for a in liste if a.tid == svar.dom.anbefalt), None)
     gangtid = bool(svar.strekning.gangtid_min)
     underveis = paa_vei(svar.avganger, svar.oppdatert) if gangtid else None
-    skynd = svar.dom.status == "knirk" and anbefalt is not None
+    skynd = svar.dom.tittel == "Skynd deg" and anbefalt is not None
     # Er det et tidligere tog du rekker hvis du skynder deg? Da får du begge valgene.
     raske = skynd_deg(liste, svar.oppdatert) if gangtid and not skynd else []
     raskt = raske[0] if raske else None
     # Et tidligere tog med ståplass, hvis du heller vil være fremme tidligere enn å sitte
-    trange = staaplass(liste, svar.oppdatert) if svar.dom.status == "knirkefritt" else []
+    trange = staaplass(liste, svar.oppdatert) if svar.dom.status in ("knirkefritt", "halvknirk") else []
     trangt = trange[0] if trange else None
 
     beskrivelse = svar.dom.undertekst
     if trangt:
-        beskrivelse += f" · {trangt.tid} har bare ståplass"
+        beskrivelse += (f" · {trangt.tid} har bare ståplass" if trangt.belegg in ("staaplass", "fullt")
+                        else f" · {trangt.tid} er et kort tog")
     if raskt:
         beskrivelse += (f" · eller skynd deg til {raskt.tid} (gå senest {raskt.gaa_senest_rask:%H:%M}, "
                         f"fremme {raskt.forventet_ankomst:%H:%M})")
@@ -361,6 +359,8 @@ async def api_ha(request: Request):
         "skynd_deg": bool(skynd),
         "fremme": anbefalt.forventet_ankomst.strftime("%H:%M") if anbefalt else None,
         "belegg": anbefalt.belegg if anbefalt else None,
+        "kort_tog": anbefalt.kort_tog if anbefalt else None,
+        "vogner": anbefalt.vogner if anbefalt else None,
         "paa_vei": {
             "tid": underveis.tid,
             "forventet": underveis.forventet_avgang.strftime("%H:%M"),
@@ -383,6 +383,8 @@ async def api_ha(request: Request):
             "gaa_senest": trangt.gaa_senest.isoformat(),
             "fremme": trangt.forventet_ankomst.strftime("%H:%M"),
             "belegg": trangt.belegg,
+            "kort_tog": trangt.kort_tog,
+            "grunn": trang_tittel(trangt),
         } if trangt else None,
         "beskrivelse": beskrivelse,
         "avvik": any(a.status != "knirkefritt" for a in svar.avganger) or bool(svar.meldinger),
@@ -395,10 +397,11 @@ async def api_ha(request: Request):
              "forventet": a.forventet_avgang.strftime("%H:%M"), "grunner": a.grunner,
              "gaa_senest": a.gaa_senest.strftime("%H:%M"),
              "gaa_senest_rask": a.gaa_senest_rask.strftime("%H:%M"), "knirkefri": a.tid == svar.dom.anbefalt,
-             "belegg": a.belegg}
+             "belegg": a.belegg, "kort_tog": a.kort_tog, "vogner": a.vogner}
             for a in svar.avganger
         ],
-        "meldinger": [m.tittel for m in svar.meldinger],
+        "meldinger": [f"{m.tittel} ({', '.join(m.avganger)})" if m.avganger else m.tittel
+                      for m in svar.meldinger],
         "oppdatert": svar.oppdatert.isoformat(),
     }
 

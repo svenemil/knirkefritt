@@ -161,13 +161,17 @@ Avgangene står sortert etter avgangstid. Fargen viser hvordan **morgenen din** 
 |---|---|---|
 | Grønn, **KNIRKEFRITT** | Den tidligste avgangen du rekker uten å løpe, og som ikke er innstilt | 08:38 · «Gå 08:20 · om 14 min» |
 | Gul, **SKYND DEG** | Et tidligere tog du rekker hvis du skynder deg | 08:23 · «Gå 08:12 · om 6 min» |
+| Gul ramme, **HALVKNIRK** | Som KNIRKEFRITT, men toget er kort (færre vogner) og har mye plass | 08:38 · «5 av 10 vogner» |
 | Oransje, **STÅPLASS** | Et tidligere tog du rekker, men med ståplass eller fullt der du går på | 08:08 · «Gå 07:50 · om 10 min» |
+| Oransje, **KORT TOG** | Et tidligere tog med færre vogner enn vanlig, og ikke mye plass (eller ukjent belegg) | 08:08 · «5 av 10 vogner» |
 | Blå kant | For sent å gå hjemmefra, men toget har ikke gått. Blir stående til det går. | 08:08 · «Toget går om 2 min» |
 | Nedtonet | Innstilt | 08:08 · Innstilt |
 
 Avganger etter den grønne vises kompakt under **Senere**.
 
 Grønn krever sitteplass: 30 minutter stående er ikke en knirkefri morgen. Toget med ståplass blir likevel stående i listen, så du kan ta det hvis du må rekke noe.
+
+Kort tog finner appen fra Vy sitt varsel «Færre vogner» på avgangen. Antall vogner vises i oransje på raden når Vy oppgir det.
 
 ### Belegg
 
@@ -187,7 +191,10 @@ Litt forsinkelse gjør ikke morgenen knirkete. Et tog som er 3 minutter forsinke
 
 - **● Knirkefritt · ta 08:38, gå 08:20**: det finnes et tog du rekker rolig
 - **● Knirkefritt · ta 08:08, gå 07:50 · få seter**: som over, men det er få ledige seter
+- **● Halvknirk · ta 08:38, gå 08:20 · kort tog (5 av 10 vogner), mye plass**: toget er kort, men har mye plass
 - **● Ståplass · ta 08:08, gå 07:50**: togene du rekker rolig har bare ståplass
+- **● Kort tog · ta 08:08, gå 07:50**: togene du rekker rolig er korte og har ikke mye plass
+- **● Buss for tog · neste vanlige tog i morgen 05:35**: det går ingen tog akkurat nå
 - **● Skynd deg · ta 08:23, gå senest 08:12**: du rekker bare et tog hvis du skynder deg
 - **● Ingen tog du rekker**: alt du rekker er innstilt
 
@@ -261,7 +268,8 @@ Navnet på entiteten lages av sensornavnet, så sjekk under **Innstillinger → 
 | Status | Betyr |
 |---|---|
 | `knirkefritt` | Du rekker et tog uten å løpe, og får sitteplass |
-| `knirk` | Du rekker bare et tog hvis du skynder deg, eller bare tog med ståplass |
+| `halvknirk` | Som `knirkefritt`, men toget er kort (se `kort_tog` og `vogner`) |
+| `knirk` | Du rekker bare et tog hvis du skynder deg, bare tog med ståplass eller korte tog, eller det går buss for tog |
 | `innstilt` | Ingen tog du rekker går |
 
 Hver avgang har sin egen `status`, som gjelder selve toget:

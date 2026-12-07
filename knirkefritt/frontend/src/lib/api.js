@@ -117,22 +117,30 @@ export const parNavn = (s) => `${s.fra_navn} ⇄ ${s.til_navn}`;
 
 export const TRANGT = new Set(['staaplass', 'fullt']);
 
+/** Knirkete tur: ståplass eller fullt, eller kort tog uten mye plass (samme regel som backend). */
+export const erTrangt = (a) => TRANGT.has(a.belegg) || (a.kort_tog && a.belegg !== 'mye_plass');
+/** Kort tog med mye plass: kan fortsatt anbefales, men er halvknirk. */
+export const erHalvknirk = (a) => a.kort_tog && a.belegg === 'mye_plass';
+/** «Fullt», «Ståplass» eller «Kort tog». */
+export const trangTittel = (a) => ({ fullt: 'Fullt', staaplass: 'Ståplass' })[a.belegg] ?? 'Kort tog';
+
 /**
  * Merker listen. Knirkefri er den tidligste avgangen du rekker uten å løpe, som ikke er innstilt,
  * og der du får sitteplass. Tidligere avganger merkes «skynd» (du må skynde deg) eller «staaplass».
- * Gir `{ knirkefri, trangt, merke(a) }` der merke er 'knirkefritt', 'staaplass', 'skynd', 'paa_vei' eller null.
+ * Gir `{ knirkefri, trangt, merke(a) }` der merke er 'knirkefritt', 'halvknirk', 'staaplass', 'skynd',
+ * 'paa_vei' eller null. 'staaplass' dekker også kort tog uten mye plass.
  */
 export function merkAvganger(liste, gangtid, naa = new Date()) {
   const rekkesRolig = (a) => !a.innstilt && minutterTil(a.gaa_senest, naa) > 0;
-  const knirkefri = liste.find((a) => rekkesRolig(a) && !TRANGT.has(a.belegg)) ?? null;
+  const knirkefri = liste.find((a) => rekkesRolig(a) && !erTrangt(a)) ?? null;
   const trangt = knirkefri ? null : (liste.find(rekkesRolig) ?? null); // bare ståplass igjen
   const merke = (a) => {
-    if (a === knirkefri) return 'knirkefritt';
+    if (a === knirkefri) return erHalvknirk(a) ? 'halvknirk' : 'knirkefritt';
     if (a.innstilt) return null;
     if (knirkefri && a.planlagt_avgang > knirkefri.planlagt_avgang) return null;
     const g = gaaStatus(a, naa);
     if (g.type === 'paa_vei') return gangtid ? 'paa_vei' : null;
-    if (TRANGT.has(a.belegg)) return 'staaplass';
+    if (erTrangt(a)) return 'staaplass';
     if (gangtid && (g.type === 'skynd' || g.type === 'naa')) return 'skynd';
     return null;
   };

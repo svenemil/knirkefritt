@@ -1,12 +1,13 @@
 <script>
   import Ikon from './Ikon.svelte';
   import Belegg from './Belegg.svelte';
-  import { klokke, gaaStatus, gaaTekst } from './api.js';
+  import { klokke, gaaStatus, gaaTekst, trangTittel } from './api.js';
 
   let { a, kompakt = false, ofte = false, transport = 'rail', gangtid = 0, naa = new Date(), merke = null } = $props();
 
-  const MERKE = { knirkefritt: 'Knirkefritt', skynd: 'Skynd deg', staaplass: 'Ståplass' };
-  const merkeTekst = $derived(merke === 'staaplass' && a.belegg === 'fullt' ? 'Fullt' : MERKE[merke]);
+  const MERKE = { knirkefritt: 'Knirkefritt', halvknirk: 'Halvknirk', skynd: 'Skynd deg' };
+  const merkeTekst = $derived(merke === 'staaplass' ? trangTittel(a) : MERKE[merke]);
+  const kort = $derived(a.kort_tog && !a.innstilt ? (a.vogner ? `${a.vogner} vogner` : 'kort tog') : null);
 
   const IKON = { knirkefritt: 'ok', knirk: 'knirk', innstilt: 'innstilt' };
   const forsinket = $derived(a.forsinkelse_min > 0 && !a.innstilt);
@@ -26,10 +27,10 @@
 {#if ofte}
   <li class="avgang ofte {a.status} {merke ? `m-${merke}` : ''}">
     <span class="tid planlagt" class:strek={a.innstilt}>{klokke(a.planlagt_avgang)}</span>
-    <span class="linje">{linje}</span>
+    <span class="linje">{linje}{#if kort}<span class="kort-tog etter">· kort tog</span>{/if}</span>
     <span class="status">
       <span class="ikon"><Ikon navn={IKON[a.status]} str={16} /></span>
-      {#if a.status !== 'knirkefritt'}<span>{a.innstilt ? 'Innstilt' : tekst}</span>{/if}
+      {#if a.status !== 'knirkefritt'}<span class="grunn">{a.innstilt ? 'Innstilt' : tekst}</span>{/if}
     </span>
     {#if gaa}
       <span class="gaa-liten {gaa.type}">{gaa.type === 'rolig' ? `gå ${gaa.tid}` : gaa.type === 'paa_vei' ? `om ${gaa.om} min` : 'skynd deg'}</span>
@@ -44,8 +45,9 @@
   <div class="info">
     <div class="status">
       <span class="ikon"><Ikon navn={IKON[a.status]} str={kompakt ? 16 : 18} /></span>
-      <span>{tekst}</span>
+      <span class:grunn={kompakt}>{tekst}</span>
       {#if merkeTekst}<span class="merke">{merkeTekst}</span>{/if}
+      {#if kompakt && kort}<span class="kort-tog">kort tog</span>{/if}
       {#if kompakt && a.belegg}<span class="belegg-liten"><Belegg belegg={a.belegg} /></span>{/if}
       {#if kompakt && gaa}
         <span class="gaa-liten {gaa.type}">{gaa.type === 'rolig' ? `gå ${gaa.tid}` : gaa.type === 'paa_vei' ? `går om ${gaa.om} min` : 'skynd deg'}</span>
@@ -59,6 +61,7 @@
     {#if !kompakt}
       <div class="detaljer">
         {a.innstilt && a.meldinger[0] ? `${detaljer} · ${a.meldinger[0].tittel}` : detaljer}
+        {#if kort}· <span class="kort-tog">{kort}</span>{/if}
         {#if a.belegg && !a.innstilt}· <Belegg belegg={a.belegg} />{/if}
       </div>
     {/if}
@@ -172,16 +175,32 @@
     font-size: 17px;
     font-weight: 600;
   }
+  /* Linje og «kort tog» får plassen først; en lang avviksgrunn kuttes */
   .ofte .linje {
-    flex: 1;
-    min-width: 0;
+    flex: none;
+    max-width: 50%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .ofte .status {
-    flex: none;
+    flex: 1;
+    min-width: 0;
     font-size: 14px;
+  }
+  .grunn {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .kompakt .status {
+    min-width: 0;
+  }
+  .kompakt .kort-tog,
+  .gaa-liten {
+    flex: none;
+    white-space: nowrap;
   }
   .ofte .gaa-liten {
     margin-left: 0;
@@ -194,6 +213,10 @@
   }
   .ofte.m-knirkefritt .gaa-liten {
     color: var(--ok);
+    font-weight: 600;
+  }
+  .ofte.m-halvknirk .gaa-liten {
+    color: var(--warn);
     font-weight: 600;
   }
   .belegg-liten {
@@ -221,7 +244,18 @@
   }
 
   /* Merkede rader fyller hele bredden i kortet, med farget kant til venstre */
+  .kort-tog {
+    color: var(--warn);
+    font-weight: 550;
+  }
+  .kort-tog.etter {
+    margin-left: 0.3em;
+  }
+  .status .kort-tog {
+    font-size: 14px;
+  }
   .m-knirkefritt,
+  .m-halvknirk,
   .m-skynd,
   .m-staaplass,
   .m-paa_vei,
@@ -242,6 +276,19 @@
   .m-knirkefritt .gaa,
   .m-knirkefritt .gaa.snart {
     color: var(--ok);
+  }
+  /* Halvknirk: anbefalt, men kort tog. Samme farge som knirk, mykere merke. */
+  .m-halvknirk {
+    border-left-color: var(--warn);
+    background: var(--warn-bg);
+  }
+  .m-halvknirk .merke {
+    border: 1.5px solid var(--warn);
+    color: var(--warn);
+  }
+  .m-halvknirk .gaa,
+  .m-halvknirk .gaa.snart {
+    color: var(--warn);
   }
   .m-skynd {
     border-left-color: var(--warn);

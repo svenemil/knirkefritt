@@ -7,7 +7,7 @@
 
   let { aktiv, lukk, valgt } = $props();
 
-  const IKON = { knirkefritt: 'ok', knirk: 'knirk', innstilt: 'innstilt', ukjent: 'sky' };
+  const IKON = { knirkefritt: 'ok', halvknirk: 'knirk', knirk: 'knirk', innstilt: 'innstilt', ukjent: 'sky' };
 
   let innst = $state(null);
   let oversikt = $state({}); // par → {strekning, status, anbefalt}
@@ -289,7 +289,8 @@
     background: var(--ok-bg);
     color: var(--ok);
   }
-  .status.knirk {
+  .status.knirk,
+  .status.halvknirk {
     background: var(--warn-bg);
     color: var(--warn);
   }

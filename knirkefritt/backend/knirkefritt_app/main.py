@@ -36,7 +36,7 @@ from .innstillinger import (
 from .profil import AktivStrekning, aktiv_strekning, velg_strekning
 from .status import (
     Avgang, Dom, Melding, del_opp, lag_dom, paa_vei, samle_meldinger, skynd_deg, staaplass, til_avgang,
-    til_melding, trang_tittel,
+    til_melding, trang_tittel, uten_felles_hendelser,
 )
 
 TZ = ZoneInfo("Europe/Oslo")
@@ -106,8 +106,8 @@ async def _beregn(entur: EnturKlient, innst: Innstillinger, s: Strekning, tid: d
         if situasjoner is not None:
             return [], [], await _buss_for_tog_dom(entur, s, tid), None, \
                 [m for sit in situasjoner if (m := til_melding(sit))]
-    alle = [til_avgang(leg, innst.terskel_forsinkelse_min, mine,
-                       s.gangtid_min, s.gangtid_rask_min) for leg in legs]
+    alle = uten_felles_hendelser([til_avgang(leg, innst.terskel_forsinkelse_min, mine,
+                                             s.gangtid_min, s.gangtid_rask_min) for leg in legs])
     hoved, senere = del_opp(alle, tid)
     return hoved, senere, lag_dom(alle, tid), _intervall(alle), samle_meldinger(hoved + senere)
 

@@ -29,6 +29,10 @@
   const skille = $derived(merking.knirkefri ? synlige.indexOf(merking.knirkefri) + 1 : synlige.length);
   const raskt = $derived(synlige.find((a) => merking.merke(a) === 'skynd'));
 
+  const erFelles = (m) => m.hendelse && !m.avganger?.length;
+  const felles = $derived(data ? data.meldinger.filter(erFelles) : []);
+  const andre = $derived(data ? data.meldinger.filter((m) => !erFelles(m)) : []);
+
   /** Statuslinjen øverst: går morgenen uten knirk? */
   const status = $derived.by(() => {
     const gaaTil = (a) => (gangtid ? `, gå ${klokke(a.gaa_senest)}` : '');
@@ -181,18 +185,23 @@
   {modusTekst(data?.strekning)}
 </p>
 
+{#snippet melding(m)}
+    <details class="kort melding" class:hendelse={m.hendelse}>
+      <summary><Ikon navn="info" str={18} /><span>{m.tittel}{#if m.avganger?.length}<span class="hvilke">· {m.avganger.join(', ')}</span>{/if}</span></summary>
+      {#if m.tekst}<p>{m.tekst}</p>{/if}
+    </details>
+{/snippet}
+
 {#if data}
   <p class="status {status.type}" aria-live="polite">
     <span class="prikk"></span><b>{status.tittel}</b>{#if status.tekst}<span>· {status.tekst}</span>{/if}
   </p>
 
+  <!-- Hendelser som gjelder alle avgangene står øverst, én gang, og ikke på hver rad -->
+  {#each felles as m (m.id)}{@render melding(m)}{/each}
+
   {#if data.ofte}
-    {#each data.meldinger as m (m.id)}
-      <details class="kort melding" class:hendelse={m.hendelse}>
-        <summary><Ikon navn="info" str={18} /><span>{m.tittel}{#if m.avganger?.length}<span class="hvilke">· {m.avganger.join(', ')}</span>{/if}</span></summary>
-        {#if m.tekst}<p>{m.tekst}</p>{/if}
-      </details>
-    {/each}
+    {#each andre as m (m.id)}{@render melding(m)}{/each}
     <ul class="kort liste">
       {#each synlige.slice(0, 6) as a (a.id)}
         <Avgang {a} ofte transport={data.strekning.transport} {gangtid} naa={naaTid} merke={merking.merke(a)} />
@@ -205,12 +214,7 @@
     {/each}
   </ul>
 
-  {#each data.meldinger as m (m.id)}
-    <details class="kort melding" class:hendelse={m.hendelse}>
-      <summary><Ikon navn="info" str={18} /><span>{m.tittel}{#if m.avganger?.length}<span class="hvilke">· {m.avganger.join(', ')}</span>{/if}</span></summary>
-      {#if m.tekst}<p>{m.tekst}</p>{/if}
-    </details>
-  {/each}
+  {#each andre as m (m.id)}{@render melding(m)}{/each}
 
   {#if synlige.length > skille}
     <h2>Senere</h2>

@@ -279,3 +279,12 @@ def test_melding_for_alle_avganger_lister_dem_ikke():
     spor = {"id": "s3", "reportType": "general", "summary": [{"value": "Færre spor: Oslo S", "language": "no"}]}
     alle = [til_avgang(leg(t, situasjoner=[spor]), 3, []) for t in ("08:08", "08:38")]
     assert samle_meldinger(alle)[0].avganger == []
+
+
+def test_hendelse_pa_alle_avganger_star_ikke_pa_radene():
+    from knirkefritt_app.status import uten_felles_hendelser
+    spor = {"id": "s4", "reportType": "incident", "summary": [{"value": "Færre spor: Oslo S", "language": "no"}]}
+    alle = uten_felles_hendelser([til_avgang(leg("08:08", "08:14", situasjoner=[spor]), 3, []),
+                                  til_avgang(leg("08:38", situasjoner=[spor]), 3, [])])
+    assert [(a.status, a.grunner) for a in alle] == [("knirk", ["+6 min"]), ("knirkefritt", [])]
+    assert samle_meldinger(alle)[0].avganger == []  # vises én gang, øverst

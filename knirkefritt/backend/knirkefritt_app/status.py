@@ -182,6 +182,25 @@ def halvknirk(a: Avgang) -> bool:
     return a.kort_tog and a.belegg == "mye_plass"
 
 
+def uten_felles_hendelser(avganger: list[Avgang]) -> list[Avgang]:
+    """Fjerner hendelser som gjelder alle avgangene fra grunnene på hver avgang.
+
+    «Færre spor: Oslo S» på alle togene sier noe om strekningen, ikke om ett tog. Den vises
+    én gang øverst (via meldingene), og radene viser «I rute» eller forsinkelsen.
+    """
+    if len(avganger) < 2:
+        return avganger
+    felles = set.intersection(*({m.tittel for m in a.meldinger if m.hendelse} for a in avganger))
+    if not felles:
+        return avganger
+    ut = []
+    for a in avganger:
+        grunner = [g for g in a.grunner if g not in felles]
+        status = a.status if a.innstilt else ("knirk" if grunner else "knirkefritt")
+        ut.append(a.model_copy(update={"grunner": grunner, "status": status}))
+    return ut
+
+
 def samle_meldinger(avganger: list[Avgang]) -> list[Melding]:
     """Én melding per tittel, med avgangene den gjelder.
 

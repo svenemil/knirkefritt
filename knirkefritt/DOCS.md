@@ -167,11 +167,11 @@ Avgangene står sortert etter avgangstid. Fargen viser hvordan **morgenen din** 
 | Blå kant | For sent å gå hjemmefra, men toget har ikke gått. Blir stående til det går. | 08:08 · «Toget går om 2 min» |
 | Nedtonet | Innstilt | 08:08 · Innstilt |
 
-Avganger etter den grønne vises kompakt under **Senere**.
+Avganger etter den grønne vises kompakt under **Senere**. Listen går frem til pendlervinduet for strekningen slutter, men høyst 3 timer frem (minst 4 og høyst 8 avganger).
 
 Grønn krever sitteplass: 30 minutter stående er ikke en knirkefri morgen. Toget med ståplass blir likevel stående i listen, så du kan ta det hvis du må rekke noe.
 
-Kort tog finner appen fra Vy sitt varsel «Færre vogner» på avgangen. Antall vogner vises i oransje på raden når Vy oppgir det.
+Kort tog finner appen fra Vy sitt varsel «Færre vogner» på avgangen. Antall vogner vises i oransje på raden når Vy oppgir det. Trykk på teksten for å se Vy sin forklaring.
 
 ### Belegg
 

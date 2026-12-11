@@ -47,6 +47,7 @@ class Melding(BaseModel):
 class Avgang(BaseModel):
     id: str
     linje: str | None
+    linje_id: str | None = None  # «VYG:Line:R13», for å finne varsler på linjen
     spor: str | None
     retning: str | None
     planlagt_avgang: datetime
@@ -134,6 +135,7 @@ def til_avgang(leg: dict, terskel_min: int, mine_avganger: list[str],
     return Avgang(
         id=(leg.get("serviceJourney") or {}).get("id") or planlagt.isoformat(),
         linje=(leg.get("line") or {}).get("publicCode"),
+        linje_id=(leg.get("line") or {}).get("id"),
         spor=(fra.get("quay") or {}).get("publicCode"),
         retning=(fra.get("destinationDisplay") or {}).get("frontText"),
         planlagt_avgang=planlagt,

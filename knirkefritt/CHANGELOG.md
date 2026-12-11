@@ -1,5 +1,13 @@
 # Endringslogg
 
+## 0.5.0
+
+- **Historikk over avvik, de siste 24 timene:** Nederst på Nå-skjermen ligger panelet «Siste 24 timer». Det er lukket som standard og viser varslene som har gjeldt linjene på strekningen, med tidsrom, for eksempel «17:09–nå · Normal hastighet: Skøyen · 2 versjoner».
+  - Trykk på en linje for å se hver versjon av teksten med klokkeslett, også versjoner som er erstattet, for eksempel «Redusert hastighet: Skøyen» før den ble til «Normal hastighet».
+  - Varsler med samme tittel slås sammen, for eksempel «Færre vogner · 3 varsler».
+- Knirkefritt henter varslene fra Entur hvert 5. minutt, også når appen ikke er åpen, og lagrer dem i `historikk.json`. Entur tar selv ikke vare på gamle versjoner, så historikken starter når du har oppdatert.
+- `/api/ha` har feltet `historikk`, med linjer som «17:09–nå Normal hastighet: Skøyen».
+
 ## 0.4.6
 
 - **Flere avganger under Senere:** Listen viser avgangene frem til pendlervinduet for strekningen slutter, men høyst 3 timer frem. Uten vindu viser den 3 timer frem. Den viser minst 4 og høyst 8 avganger. Har du et morgenvindu 05:00–11:00 og åpner appen 08:00, ser du for eksempel avgangene fra Brakerøya frem til 10:38.

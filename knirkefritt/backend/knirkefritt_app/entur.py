@@ -38,7 +38,7 @@ query Reiser($fra: String!, $til: String!, $antall: Int!, $tid: DateTime, $vindu
       legs {
         mode
         transportSubmode
-        line { publicCode }
+        line { id publicCode }
         serviceJourney { id }
         fromEstimatedCall {
           aimedDepartureTime expectedDepartureTime realtime cancellation occupancyStatus
@@ -57,6 +57,35 @@ query Reiser($fra: String!, $til: String!, $antall: Int!, $tid: DateTime, $vindu
   }
 }
 """
+
+
+VARSLER = """
+query Varsler($kodeomraader: [String!]) {
+  situations(codespaces: $kodeomraader) {
+    id version creationTime versionedAtTime
+    summary { value language }
+    description { value language }
+    affects {
+      ... on AffectedLine { line { id } }
+      ... on AffectedServiceJourney { serviceJourney { line { id } } }
+      ... on AffectedStopPlaceOnLine { line { id } }
+      ... on AffectedStopPlaceOnServiceJourney { serviceJourney { line { id } } }
+    }
+  }
+}
+"""
+
+# Linje-id-er har operatørens kodeområde («VYG:Line:R13»), men Vy sine varsler ligger under NSB.
+VARSEL_KODEOMRAADER = {"VYG": ["NSB", "VYG"]}
+
+
+def kodeomraader(linjer: set[str]) -> list[str]:
+    """Kodeområdene vi må spørre om varsler for. Eksempel: {"VYG:Line:R13", "RUT:Line:1"} → ["NSB", "RUT", "VYG"]."""
+    ut = set()
+    for linje in linjer:
+        kode = linje.split(":", 1)[0]
+        ut.update(VARSEL_KODEOMRAADER.get(kode, [kode]))
+    return sorted(ut)
 
 
 class EnturFeil(Exception):
@@ -104,6 +133,20 @@ class EnturKlient:
             for sit in leg.get("situations") or []:
                 situasjoner.setdefault(sit.get("id") or str(sit.get("summary")), sit)
         return list(situasjoner.values())
+
+    async def varsler(self, kodeomraader: list[str]) -> list[dict]:
+        """Alle aktive avviksvarsler (SX) i kodeområdene, med linjene de gjelder."""
+        if not kodeomraader:
+            return []
+        try:
+            svar = await self._http.post(URL, json={"query": VARSLER, "variables": {"kodeomraader": kodeomraader}})
+            svar.raise_for_status()
+            data = svar.json()
+        except (httpx.HTTPError, ValueError) as e:
+            raise EnturFeil(f"Fikk ikke kontakt med Entur: {e}") from e
+        if data.get("errors"):
+            raise EnturFeil(f"Entur svarte med feil: {data['errors'][0].get('message')}")
+        return data["data"]["situations"]
 
     async def _reiser(self, fra: str, til: str, antall: int, tid: datetime | None,
                       moduser_gql: str) -> list[dict]:

@@ -173,6 +173,10 @@ Grønn krever sitteplass: 30 minutter stående er ikke en knirkefri morgen. Toge
 
 Kort tog finner appen fra Vy sitt varsel «Færre vogner» på avgangen. Antall vogner vises i oransje på raden når Vy oppgir det. Trykk på teksten for å se Vy sin forklaring.
 
+### Siste 24 timer
+
+Nederst på Nå-skjermen ligger historikken over varsler fra Vy og Bane NOR de siste 24 timene, for linjene på strekningen. Panelet er lukket som standard. Trykk på en linje for å se hver versjon av teksten. Knirkefritt henter varslene hvert 5. minutt og lagrer dem selv, fordi Entur bare viser siste versjon.
+
 ### Belegg
 
 Tre små personer viser hvor fullt toget er der du går på. Dataene er Vy sin prognose, via Entur.

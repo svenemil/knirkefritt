@@ -25,9 +25,11 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import __version__
-from .entur import EnturFeil, EnturKlient
+from .entur import EnturFeil, EnturKlient, kodeomraader
 from statistics import median
 
+from . import historikk
+from .historikk import Hendelse
 from .forhandsvis import oppsummer_per_modus
 from .innstillinger import (
     TRANSPORT_NAVN, Innstillinger, NyStrekning, Strekning, lagre_innstillinger, lagre_tilstand, legg_til,
@@ -55,8 +57,44 @@ async def levetid(app: FastAPI):
     klientnavn = valg.get("et_client_name") or os.environ.get("ET_CLIENT_NAME") or "privat-knirkefritt"
     app.state.entur = EnturKlient(klientnavn)
     log.info("Knirkefritt %s startet (ET-Client-Name: %s)", __version__, klientnavn)
+    jobb = asyncio.create_task(_samle_varsler(app))
     yield
+    jobb.cancel()
     await app.state.entur.lukk()
+
+
+VARSEL_INTERVALL = 300  # sekunder
+
+
+async def _samle_varsler(app: FastAPI) -> None:
+    """Henter avviksvarsler hvert 5. minutt og tar vare på historikken (se historikk.py)."""
+    while True:
+        try:
+            await hent_varsler(app.state.entur)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 – jobben skal aldri stoppe
+            log.exception("Henting av varsler feilet")
+        await asyncio.sleep(VARSEL_INTERVALL)
+
+
+async def hent_varsler(entur: EnturKlient) -> None:
+    """Én runde: finn linjene på strekningene, hent varslene deres og oppdater historikken."""
+    innst, tid = les_innstillinger(), naa()
+    lager = historikk.les()
+    kjente = lager.setdefault("linjer", {})
+    for s in innst.strekninger:
+        try:
+            legs = await entur.direkte_reiser(s.fra, s.til, antall=20, modus=s.transport)
+        except EnturFeil:
+            continue
+        ids = {leg["line"]["id"] for leg in legs if (leg.get("line") or {}).get("id")}
+        if ids:  # går det buss for tog, beholder vi linjene fra før
+            kjente[s.id] = sorted(ids)
+    kjente = lager["linjer"] = {sid: l for sid, l in kjente.items() if innst.strekning(sid)}
+    alle = {linje for l in kjente.values() for linje in l}
+    situasjoner = await entur.varsler(kodeomraader(alle))
+    historikk.lagre(historikk.oppdater(lager, situasjoner, tid, alle))
 
 
 app = FastAPI(title="Knirkefritt", version=__version__, lifespan=levetid)
@@ -84,6 +122,7 @@ class NaaSvar(BaseModel):
     oppdatert: datetime
     intervall_min: int | None = None  # typisk tid mellom avgangene
     ofte: bool = False  # går så ofte at appen viser den enkle visningen (se innstillingen ofte_min)
+    historikk: list[Hendelse] = []  # avviksvarsler på linjene de siste 24 timene
 
 
 class VelgStrekning(BaseModel):
@@ -178,7 +217,14 @@ async def _hent_naa(request: Request, strekning_id: str | None) -> NaaSvar:
         oppdatert=tid,
         intervall_min=intervall,
         ofte=bool(innst.ofte_min and intervall and intervall <= innst.ofte_min),
+        historikk=_historikk(s, hoved + senere, tid),
     )
+
+
+def _historikk(s: Strekning, avganger: list[Avgang], tid: datetime) -> list[Hendelse]:
+    lager = historikk.les()
+    linjer = {a.linje_id for a in avganger if a.linje_id} | set(lager.get("linjer", {}).get(s.id, []))
+    return historikk.for_linjer(lager, linjer, tid)
 
 
 # ---------- API ----------
@@ -332,6 +378,12 @@ async def api_oversikt(request: Request):
     return await asyncio.gather(*(en(s) for s in valgte))
 
 
+def _periode(h: Hendelse) -> str:
+    """«17:09–nå Normal hastighet: Skøyen»"""
+    til = h.til.astimezone(TZ).strftime("%H:%M") if h.til else "nå"
+    return f"{h.fra.astimezone(TZ):%H:%M}–{til} {h.tittel}"
+
+
 @app.get("/api/ha")
 async def api_ha(request: Request):
     """Flat struktur som er lett å bruke i `rest:`-sensorer i Home Assistant."""
@@ -420,6 +472,7 @@ async def api_ha(request: Request):
         ],
         "meldinger": [f"{m.tittel} ({', '.join(m.avganger)})" if m.avganger else m.tittel
                       for m in svar.meldinger],
+        "historikk": [_periode(h) for h in svar.historikk],
         "oppdatert": svar.oppdatert.isoformat(),
     }
 

@@ -27,7 +27,9 @@
   const detaljer = $derived([a.spor && `Spor ${a.spor}`, linje].filter(Boolean).join(' · '));
   // Stort kort: hva som er galt, under gå-teksten. Ingenting når toget går som det skal.
   const storGrunn = $derived(
-    a.innstilt ? ['Innstilt', a.meldinger[0]?.tittel].filter(Boolean).join(' · ') : a.grunner.join(' · '),
+    a.innstilt
+      ? ['Innstilt', a.meldinger[0]?.tittel].filter(Boolean).join(' · ')
+      : a.grunner.filter((g) => !/^\+\d+ min$/.test(g)).join(' · '), // «+6 min» står ved den overstrøkne tiden
   );
   const BELEGG = { mye_plass: 'mye plass', faa_seter: 'få seter', staaplass: 'ståplass', fullt: 'fullt' };
   const beleggNavn = $derived(!a.innstilt && BELEGG[a.belegg]);
@@ -57,7 +59,9 @@
 {#snippet tider()}
   <div class="tid">
     <!-- «13:14 → 13:47», med planlagt tid overstrøket over når toget er forsinket -->
-    {#if forsinket}<span class="planlagt strek">{klokke(a.planlagt_avgang)}</span>{/if}
+    {#if forsinket}
+      <span class="forsinkelse"><span class="planlagt strek">{klokke(a.planlagt_avgang)}</span>{#if !kompakt}<span class="pluss">+{a.forsinkelse_min} min</span>{/if}</span>
+    {/if}
     <span class="tidsrad">
       <span class={forsinket ? 'forventet' : 'planlagt'} class:strek={a.innstilt}>{klokke(forsinket ? a.forventet_avgang : a.planlagt_avgang)}</span>
       {#if !a.innstilt}<span class="ankomst" class:sen={forsinket}>{'→\u00a0'}{klokke(a.forventet_ankomst)}</span>{/if}
@@ -169,6 +173,16 @@
     display: flex;
     align-items: flex-end;
     gap: 10px;
+  }
+  .forsinkelse {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .pluss {
+    color: var(--warn);
+    font-size: 15px;
+    font-weight: 550;
   }
   .stor .tid {
     flex: none;

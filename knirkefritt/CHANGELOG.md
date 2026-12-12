@@ -5,6 +5,7 @@
 - **Forsinkelsen stemmer med klokkeslettene:** Forsinkelsen regnes ut fra tidene slik de vises, uten sekunder. Før kunne det stå «~~12:38~~ +2 min → 12:39» når toget var 1 min 40 s forsinket. Nå står det «+1 min».
 - **Trykk på en avgang i den enkle visningen** (for linjer som går ofte, som T-banen) for mer informasjon: «Gå 12:41 · om 3 min», så «Spor 2 · fremme 12:51 · avgang om 9 min», og eventuelt avvik med hele teksten og Vy sin forklaring på kort tog. Raden er like lav som før når den er lukket.
 - Forsinkede avganger i den enkle visningen har planlagt tid overstrøket og ny tid i gult, som i resten av appen. «+6 min» står ikke lenger i raden. På smal skjerm står bare ⚠ i raden, og årsaken vises når du åpner den.
+- **«om 3 min» i blått:** Avganger som går straks, og som du ikke rekker å gå til i vanlig tempo, har tiden i blått, som kanten til venstre. Er det under ett minutt igjen, står det «nå» i stedet for «om 0 min».
 
 ## 0.5.2
 

@@ -67,7 +67,7 @@
         {#if kompaktGrunn}<span class="grunn">{kompaktGrunn}</span>{/if}
       </span>
       {#if gaa}
-        <span class="gaa-liten {gaa.type}">{gaa.type === 'rolig' ? `gå ${gaa.tid}` : gaa.type === 'paa_vei' ? `om ${gaa.om} min` : 'skynd deg'}</span>
+        <span class="gaa-liten {gaa.type}">{gaa.type === 'rolig' ? `gå ${gaa.tid}` : gaa.type === 'paa_vei' ? (gaa.om > 0 ? `om ${gaa.om} min` : 'nå') : 'skynd deg'}</span>
       {/if}
     </button>
     {#if apen}
@@ -97,7 +97,7 @@
         {#if kort}<span class="kort-tog">kort tog</span>{/if}
         {#if a.belegg}<span class="belegg-liten"><Belegg belegg={a.belegg} /></span>{/if}
         {#if gaa}
-          <span class="gaa-liten {gaa.type}">{gaa.type === 'rolig' ? `gå ${gaa.tid}` : gaa.type === 'paa_vei' ? `går om ${gaa.om} min` : 'skynd deg'}</span>
+          <span class="gaa-liten {gaa.type}">{gaa.type === 'rolig' ? `gå ${gaa.tid}` : gaa.type === 'paa_vei' ? (gaa.om > 0 ? `går om ${gaa.om} min` : 'går nå') : 'skynd deg'}</span>
         {/if}
       </span>
     </button>
@@ -424,6 +424,11 @@
     color: var(--dempet);
     font-size: 14px;
     font-weight: 400;
+  }
+  /* Går straks og du er på vei: blå, som kanten til venstre */
+  .gaa-liten.paa_vei {
+    color: var(--aksent);
+    font-weight: 550;
   }
   .merke {
     margin-left: auto;

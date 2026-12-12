@@ -125,7 +125,8 @@ export const erHalvknirk = (a) => a.kort_tog && a.belegg === 'mye_plass';
 export const erKortTogMelding = (m) => ['færre vogner', 'fewer carriages'].includes(m.tittel.trim().toLowerCase());
 
 /** «Avvik», «Fullt», «Ståplass» eller «Kort tog» (til merket på avgangen; selve avviket står i teksten). */
-export const trangTittel = (a) => (a.avvik ? 'Avvik' : ({ fullt: 'Fullt', staaplass: 'Ståplass' })[a.belegg] ?? 'Kort tog');
+export const trangTittel = (a) =>
+  a.buss_for_tog ? 'Buss for tog' : a.avvik ? 'Avvik' : (({ fullt: 'Fullt', staaplass: 'Ståplass' })[a.belegg] ?? 'Kort tog');
 
 /**
  * Merker listen. Knirkefri er den tidligste avgangen du rekker uten å løpe, som ikke er innstilt,

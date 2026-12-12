@@ -21,6 +21,8 @@
     stjerne: '<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z"/>',
     stjerne_fylt: '<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z" fill="currentColor"/>',
     pluss: '<path d="M12 5v14M5 12h14"/>',
+    buss: '<rect x="4" y="4" width="16" height="13" rx="2"/><path d="M4 11h16M7.5 20v-3M16.5 20v-3"/><path d="M8 14h.01M16 14h.01"/>',
+    tog: '<rect x="6" y="3" width="12" height="14" rx="3"/><path d="M6 10h12M9 21l1.5-4M15 21l-1.5-4"/><path d="M9.5 13.5h.01M14.5 13.5h.01"/>',
     sky: '<path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8Z"/><path d="m3 3 18 18"/>',
   };
 </script>

@@ -37,8 +37,8 @@ from .innstillinger import (
 )
 from .profil import AktivStrekning, aktiv_strekning, velg_strekning
 from .status import (
-    Avgang, Dom, Melding, del_opp, lag_dom, paa_vei, samle_meldinger, skynd_deg, staaplass, til_avgang,
-    til_melding, trang_tittel, uten_felles_hendelser,
+    Avgang, Dom, Melding, del_opp, lag_dom, nyttige_bussreiser, paa_vei, samle_meldinger, skynd_deg, staaplass,
+    til_avgang, til_bussreise, til_melding, trang_tittel, uten_felles_hendelser,
 )
 
 TZ = ZoneInfo("Europe/Oslo")
@@ -57,9 +57,12 @@ async def levetid(app: FastAPI):
     klientnavn = valg.get("et_client_name") or os.environ.get("ET_CLIENT_NAME") or "privat-knirkefritt"
     app.state.entur = EnturKlient(klientnavn)
     log.info("Knirkefritt %s startet (ET-Client-Name: %s)", __version__, klientnavn)
-    jobb = asyncio.create_task(_samle_varsler(app))
+    app.state.bft_test = None
+    jobber = [asyncio.create_task(_samle_varsler(app)),
+              asyncio.create_task(_se_etter_buss_for_tog(app))]  # MIDLERTIDIG
     yield
-    jobb.cancel()
+    for jobb in jobber:
+        jobb.cancel()
     await app.state.entur.lukk()
 
 
@@ -76,6 +79,58 @@ async def _samle_varsler(app: FastAPI) -> None:
         except Exception:  # noqa: BLE001 – jobben skal aldri stoppe
             log.exception("Henting av varsler feilet")
         await asyncio.sleep(VARSEL_INTERVALL)
+
+
+# ---------- MIDLERTIDIG: testvarsel for buss for tog ----------
+# Buss for tog (0.5.7) er bygget med egne testdata. Denne jobben ser etter ekte buss for tog i Entur
+# på togstrekningene, så appen kan si fra når det går an å teste. Fjernes når det er testet.
+
+BFT_INTERVALL = 2 * 3600  # sekunder
+
+
+def bft_tider(tid: datetime, dager: int = 7) -> list[datetime]:
+    """Nå, og kl. 10 og 23 hver dag den neste uka (planlagt arbeid er ofte kvelder og helger)."""
+    tider = [tid]
+    for d in range(dager + 1):
+        dag = tid.date() + timedelta(days=d)
+        tider += [t for k in (10, 23) if (t := datetime.combine(dag, time(k), TZ)) > tid]
+    return tider
+
+
+async def finn_buss_for_tog(entur: EnturKlient, strekninger, tid: datetime) -> str | None:
+    """Teksten til testvarselet for første treff, eller None."""
+    sett: set[str] = set()
+    for s in strekninger:
+        if s.transport != "rail" or s.par in sett:
+            continue
+        sett.add(s.par)
+        for t in bft_tider(tid):
+            try:
+                reiser = await entur.bussreiser(s.fra, s.til, antall=3, tid=t)
+            except EnturFeil as e:
+                log.warning("Testsjekk buss for tog: %s", e)
+                continue
+            if reiser:
+                start = next((l for l in reiser[0] if l.get("mode") != "foot"), reiser[0][0])
+                avg = datetime.fromisoformat(start["fromEstimatedCall"]["expectedDepartureTime"]).astimezone(TZ)
+                return (f"Buss for tog i Entur for {s.fra_navn} → {s.til_navn}, "
+                        f"{_dagnavn(avg)} {avg:%H:%M}. Si fra til Claude.")
+    return None
+
+
+async def _se_etter_buss_for_tog(app: FastAPI) -> None:
+    while True:
+        try:
+            app.state.bft_test = await finn_buss_for_tog(app.state.entur, les_innstillinger().strekninger, naa())
+            if app.state.bft_test:
+                log.info("Testvarsel: %s", app.state.bft_test)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001
+            log.exception("Testsjekk for buss for tog feilet")
+        await asyncio.sleep(BFT_INTERVALL)
+
+# ---------- slutt MIDLERTIDIG ----------
 
 
 async def hent_varsler(entur: EnturKlient) -> None:
@@ -130,6 +185,7 @@ class NaaSvar(BaseModel):
     intervall_min: int | None = None  # typisk tid mellom avgangene
     ofte: bool = False  # går så ofte at appen viser den enkle visningen (se innstillingen ofte_min)
     historikk: list[Hendelse] = []  # avviksvarsler på linjene de siste 24 timene
+    testvarsel: str | None = None  # MIDLERTIDIG: ekte buss for tog funnet i Entur
 
 
 class VelgStrekning(BaseModel):
@@ -147,15 +203,25 @@ async def _beregn(entur: EnturKlient, innst: Innstillinger, s: Strekning, tid: d
     """Henter avganger for én strekning og gir (hovedavganger, senere, dom, intervall i minutter, meldinger)."""
     mine = [t for v in innst.pendling.vinduer if v.strekning == s.id for t in v.mine_avganger]
     legs = await entur.direkte_reiser(s.fra, s.til, antall=20, modus=s.transport)
-    if not legs and s.transport == "rail":
-        situasjoner = await entur.buss_for_tog(s.fra, s.til)
-        if situasjoner is not None:
-            return [], [], await _buss_for_tog_dom(entur, s, tid), None, \
-                [m for sit in situasjoner if (m := til_melding(sit))]
-    alle = uten_felles_hendelser([til_avgang(leg, innst.terskel_forsinkelse_min, mine,
-                                             s.gangtid_min, s.gangtid_rask_min) for leg in legs])
+    tog = [til_avgang(leg, innst.terskel_forsinkelse_min, mine, s.gangtid_min, s.gangtid_rask_min) for leg in legs]
+    # Buss for tog: egne avganger, også med bytte, når de er fremme før neste tog
+    busser: list[Avgang] = []
+    if s.transport == "rail":
+        try:
+            reiser = await entur.bussreiser(s.fra, s.til)
+        except EnturFeil as e:
+            log.warning("Buss for tog: %s", e)
+            reiser = []
+        busser = nyttige_bussreiser([til_bussreise(r, innst.terskel_forsinkelse_min, mine, s.gangtid_min,
+                                                   s.gangtid_rask_min) for r in reiser], tog)
+    alle = uten_felles_hendelser(tog + busser)
     hoved, senere = del_opp(alle, tid, til=_horisont(innst, s, tid))
-    return hoved, senere, lag_dom(alle, tid), _intervall(alle), samle_meldinger(hoved + senere)
+    dom = lag_dom(alle, tid)
+    if busser and not tog:
+        # Bare buss: når går toget igjen? «Buss for tog · ta 22:54, gå 22:40 · neste vanlige tog man. 06:34»
+        neste = await _buss_for_tog_dom(entur, s, tid)
+        dom = dom.model_copy(update={"undertekst": f"{dom.undertekst} · {neste.undertekst}"})
+    return hoved, senere, dom, _intervall(tog), samle_meldinger(hoved + senere)
 
 
 HORISONT = timedelta(hours=3)
@@ -225,6 +291,7 @@ async def _hent_naa(request: Request, strekning_id: str | None) -> NaaSvar:
         intervall_min=intervall,
         ofte=bool(innst.ofte_min and intervall and intervall <= innst.ofte_min),
         historikk=_historikk(s, hoved + senere, tid),
+        testvarsel=getattr(request.app.state, "bft_test", None),
     )
 
 
@@ -414,7 +481,8 @@ async def api_ha(request: Request):
 
     beskrivelse = svar.dom.undertekst
     if trangt:
-        beskrivelse += (f" · {trangt.tid}: {trangt.avvik}" if trangt.avvik
+        beskrivelse += (f" · {trangt.tid}: {trangt.linje} ({trangt.avvik.lower()})" if trangt.buss_for_tog
+                        else f" · {trangt.tid}: {trangt.avvik}" if trangt.avvik
                         else f" · {trangt.tid} har bare ståplass" if trangt.belegg in ("staaplass", "fullt")
                         else f" · {trangt.tid} er et kort tog")
     if raskt:
@@ -439,6 +507,8 @@ async def api_ha(request: Request):
         "belegg": anbefalt.belegg if anbefalt else None,
         "kort_tog": anbefalt.kort_tog if anbefalt else None,
         "vogner": anbefalt.vogner if anbefalt else None,
+        "buss_for_tog": anbefalt.buss_for_tog if anbefalt else False,
+        "bytter": [d.til for d in anbefalt.deler[:-1]] if anbefalt else [],
         "paa_vei": {
             "tid": underveis.tid,
             "forventet": underveis.forventet_avgang.strftime("%H:%M"),
@@ -475,7 +545,8 @@ async def api_ha(request: Request):
              "forventet": a.forventet_avgang.strftime("%H:%M"), "grunner": a.grunner,
              "gaa_senest": a.gaa_senest.strftime("%H:%M"),
              "gaa_senest_rask": a.gaa_senest_rask.strftime("%H:%M"), "knirkefri": a.tid == svar.dom.anbefalt,
-             "belegg": a.belegg, "kort_tog": a.kort_tog, "vogner": a.vogner, "avvik": a.avvik}
+             "belegg": a.belegg, "kort_tog": a.kort_tog, "vogner": a.vogner, "avvik": a.avvik,
+             "buss_for_tog": a.buss_for_tog, "bytter": [d.til for d in a.deler[:-1]]}
             for a in svar.avganger
         ],
         "meldinger": [f"{m.tittel} ({', '.join(m.avganger)})" if m.avganger else m.tittel

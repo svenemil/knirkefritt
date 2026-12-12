@@ -44,6 +44,17 @@ class Melding(BaseModel):
     avganger: list[str] = []  # avgangene meldingen gjelder, «HH:MM»
 
 
+class Del(BaseModel):
+    """Én del av en reise med buss for tog. Eksempel: buss Sande → Drammen 22:54–23:25."""
+    buss: bool
+    linje: str | None = None  # «R13»; None for buss
+    fra: str  # «Sande» (uten «stasjon»)
+    til: str
+    avgang: datetime
+    ankomst: datetime
+    spor: str | None = None
+
+
 class Avgang(BaseModel):
     id: str
     linje: str | None
@@ -67,6 +78,9 @@ class Avgang(BaseModel):
     kort_tog: bool = False  # færre vogner enn vanlig
     vogner: str | None = None  # «5 av 10», når Vy oppgir det
     avvik: str | None = None  # pågående hendelse, f.eks. «Stengt: Ål–Geilo»; gjør avgangen knirkete
+    buss_for_tog: bool = False  # minst én del av reisen er buss for tog (avvik = «Buss for tog»)
+    deler: list[Del] = []  # delene av reisen, bare for buss for tog
+    bytter: int = 0
 
     @property
     def tid(self) -> str:
@@ -166,6 +180,90 @@ def til_avgang(leg: dict, terskel_min: int, mine_avganger: list[str],
         gaa_senest_rask=forventet - timedelta(
             minutes=gangtid_min if gangtid_rask_min is None else gangtid_rask_min),
     )
+
+
+BUSS_FOR_TOG = "Buss for tog"
+
+
+def _sted(plass: dict | None) -> str:
+    """«Drammen stasjon» → «Drammen», «Sande stasjon (buss)» → «Sande (buss)»."""
+    navn = (plass or {}).get("name") or "?"
+    return re.sub(r" [Ss]tasjon\b", "", navn)
+
+
+def _er_buss(leg: dict) -> bool:
+    return leg["mode"] == "bus"
+
+
+def _del(leg: dict) -> Del:
+    fra, til = leg["fromEstimatedCall"], leg["toEstimatedCall"]
+    buss = _er_buss(leg)
+    return Del(buss=buss, linje=None if buss else (leg.get("line") or {}).get("publicCode"),
+               fra=_sted(leg.get("fromPlace")), til=_sted(leg.get("toPlace")),
+               avgang=datetime.fromisoformat(fra["expectedDepartureTime"]),
+               ankomst=datetime.fromisoformat(til["expectedArrivalTime"]),
+               spor=None if buss else (fra.get("quay") or {}).get("publicCode"))
+
+
+def _reisenavn(deler: list[Del]) -> str:
+    """«Buss», «Buss til Drammen, R13 videre» eller «R13 til Ål, buss videre · 2 bytter»."""
+    navn = lambda d, stor: ("Buss" if stor else "buss") if d.buss else (d.linje or "tog")  # noqa: E731
+    if len(deler) == 1:
+        return "Buss"
+    tekst = f"{navn(deler[0], True)} til {deler[0].til}, {navn(deler[1], False)} videre"
+    return tekst + (f" · {len(deler) - 1} bytter" if len(deler) > 2 else "")
+
+
+def til_bussreise(legs: list[dict], terskel_min: int, mine_avganger: list[str],
+                  gangtid_min: int = 0, gangtid_rask_min: int | None = None) -> Avgang:
+    """En reise med buss for tog (kanskje med bytte) som én avgang.
+
+    Tidene er fra første avgang til siste ankomst. Går du fra stasjonen til en bussholdeplass,
+    legges gangtiden Entur oppgir til din egen. Avgangen er alltid knirk, med avviket «Buss for tog».
+    """
+    kjoring = [leg for leg in legs if leg["mode"] != "foot"]
+    forst, sist = kjoring[0], kjoring[-1]
+    gange = sum(leg.get("duration") or 0 for leg in legs[:legs.index(forst)] if leg["mode"] == "foot")
+    ekstra = -(-gange // 60)  # hele minutter, rundet opp
+    situasjoner = {(sit.get("id") or str(sit.get("summary"))): sit
+                   for leg in kjoring for sit in leg.get("situations") or []}
+    samlet = forst | {"toEstimatedCall": sist["toEstimatedCall"], "situations": list(situasjoner.values())}
+    rask = gangtid_min if gangtid_rask_min is None else gangtid_rask_min
+    a = til_avgang(samlet, terskel_min, mine_avganger, gangtid_min + ekstra, rask + ekstra)
+    deler = [_del(leg) for leg in kjoring]
+    tog = next((leg for leg in kjoring if not _er_buss(leg)), None)
+    grunner = [g for g in a.grunner if g == "Innstilt" or g.startswith("+")]
+    return a.model_copy(update={
+        "id": "+".join((leg.get("serviceJourney") or {}).get("id") or "?" for leg in kjoring),
+        "linje": _reisenavn(deler),
+        "linje_id": (tog.get("line") or {}).get("id") if tog else None,
+        "spor": deler[0].spor,
+        "retning": None,
+        "buss_for_tog": True,
+        "deler": deler,
+        "bytter": len(deler) - 1,
+        "avvik": None if a.innstilt else BUSS_FOR_TOG,
+        "grunner": grunner if a.innstilt else grunner + [BUSS_FOR_TOG],
+        "status": a.status if a.innstilt else "knirk",
+        "kort_tog": False,
+        "vogner": None,
+    })
+
+
+def nyttige_bussreiser(busser: list[Avgang], tog: list[Avgang]) -> list[Avgang]:
+    """Bussreiser som er fremme før neste tog som går etter dem. Går det ikke tog, alle.
+
+    Eksempel: buss 22:54 fremme 23:58, neste tog 23:05 fremme 23:40 → bussen tas ikke med.
+    """
+    gaar = sorted((t for t in tog if not t.innstilt), key=lambda t: t.forventet_avgang)
+    ut, sett = [], set()
+    for b in sorted(busser, key=lambda b: (b.forventet_avgang, b.forventet_ankomst)):
+        neste = next((t for t in gaar if t.forventet_avgang >= b.forventet_avgang), None)
+        noekkel = (b.forventet_avgang, b.forventet_ankomst)
+        if noekkel not in sett and (neste is None or b.forventet_ankomst < neste.forventet_ankomst):
+            ut.append(b)
+            sett.add(noekkel)
+    return ut
 
 
 def _kort_tog(meldinger: list[Melding]) -> tuple[bool, str | None]:

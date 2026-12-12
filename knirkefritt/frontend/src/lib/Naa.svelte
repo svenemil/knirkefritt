@@ -199,6 +199,8 @@
 {/snippet}
 
 {#if data}
+  <!-- MIDLERTIDIG: fjernes når buss for tog er testet på ekte data -->
+  {#if data.testvarsel}<p class="testvarsel">🧪 <strong>Test:</strong> {data.testvarsel}</p>{/if}
   <p class="status {status.type}" aria-live="polite">
     <span class="prikk"></span><b>{status.tittel}</b>{#if status.tekst}<span>· {status.tekst}</span>{/if}
   </p>
@@ -258,6 +260,16 @@
 {/if}
 
 <style>
+  /* MIDLERTIDIG: testvarsel for buss for tog */
+  .testvarsel {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--aksent) 15%, transparent);
+    border: 1px solid var(--aksent);
+    font-size: 0.9rem;
+  }
+
   .trekk {
     display: flex;
     align-items: flex-end;

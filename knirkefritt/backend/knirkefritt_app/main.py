@@ -57,9 +57,12 @@ async def levetid(app: FastAPI):
     klientnavn = valg.get("et_client_name") or os.environ.get("ET_CLIENT_NAME") or "privat-knirkefritt"
     app.state.entur = EnturKlient(klientnavn)
     log.info("Knirkefritt %s startet (ET-Client-Name: %s)", __version__, klientnavn)
-    jobb = asyncio.create_task(_samle_varsler(app))
+    app.state.bft_test = None
+    jobber = [asyncio.create_task(_samle_varsler(app)),
+              asyncio.create_task(_se_etter_buss_for_tog(app))]  # MIDLERTIDIG
     yield
-    jobb.cancel()
+    for jobb in jobber:
+        jobb.cancel()
     await app.state.entur.lukk()
 
 
@@ -76,6 +79,58 @@ async def _samle_varsler(app: FastAPI) -> None:
         except Exception:  # noqa: BLE001 – jobben skal aldri stoppe
             log.exception("Henting av varsler feilet")
         await asyncio.sleep(VARSEL_INTERVALL)
+
+
+# ---------- MIDLERTIDIG: testvarsel for buss for tog ----------
+# Buss for tog (0.5.7) er bygget med egne testdata. Denne jobben ser etter ekte buss for tog i Entur
+# på togstrekningene, så appen kan si fra når det går an å teste. Fjernes når det er testet.
+
+BFT_INTERVALL = 2 * 3600  # sekunder
+
+
+def bft_tider(tid: datetime, dager: int = 7) -> list[datetime]:
+    """Nå, og kl. 10 og 23 hver dag den neste uka (planlagt arbeid er ofte kvelder og helger)."""
+    tider = [tid]
+    for d in range(dager + 1):
+        dag = tid.date() + timedelta(days=d)
+        tider += [t for k in (10, 23) if (t := datetime.combine(dag, time(k), TZ)) > tid]
+    return tider
+
+
+async def finn_buss_for_tog(entur: EnturKlient, strekninger, tid: datetime) -> str | None:
+    """Teksten til testvarselet for første treff, eller None."""
+    sett: set[str] = set()
+    for s in strekninger:
+        if s.transport != "rail" or s.par in sett:
+            continue
+        sett.add(s.par)
+        for t in bft_tider(tid):
+            try:
+                reiser = await entur.bussreiser(s.fra, s.til, antall=3, tid=t)
+            except EnturFeil as e:
+                log.warning("Testsjekk buss for tog: %s", e)
+                continue
+            if reiser:
+                start = next((l for l in reiser[0] if l.get("mode") != "foot"), reiser[0][0])
+                avg = datetime.fromisoformat(start["fromEstimatedCall"]["expectedDepartureTime"]).astimezone(TZ)
+                return (f"Buss for tog i Entur for {s.fra_navn} → {s.til_navn}, "
+                        f"{_dagnavn(avg)} {avg:%H:%M}. Si fra til Claude.")
+    return None
+
+
+async def _se_etter_buss_for_tog(app: FastAPI) -> None:
+    while True:
+        try:
+            app.state.bft_test = await finn_buss_for_tog(app.state.entur, les_innstillinger().strekninger, naa())
+            if app.state.bft_test:
+                log.info("Testvarsel: %s", app.state.bft_test)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001
+            log.exception("Testsjekk for buss for tog feilet")
+        await asyncio.sleep(BFT_INTERVALL)
+
+# ---------- slutt MIDLERTIDIG ----------
 
 
 async def hent_varsler(entur: EnturKlient) -> None:
@@ -130,6 +185,7 @@ class NaaSvar(BaseModel):
     intervall_min: int | None = None  # typisk tid mellom avgangene
     ofte: bool = False  # går så ofte at appen viser den enkle visningen (se innstillingen ofte_min)
     historikk: list[Hendelse] = []  # avviksvarsler på linjene de siste 24 timene
+    testvarsel: str | None = None  # MIDLERTIDIG: ekte buss for tog funnet i Entur
 
 
 class VelgStrekning(BaseModel):
@@ -235,6 +291,7 @@ async def _hent_naa(request: Request, strekning_id: str | None) -> NaaSvar:
         intervall_min=intervall,
         ofte=bool(innst.ofte_min and intervall and intervall <= innst.ofte_min),
         historikk=_historikk(s, hoved + senere, tid),
+        testvarsel=getattr(request.app.state, "bft_test", None),
     )
 
 

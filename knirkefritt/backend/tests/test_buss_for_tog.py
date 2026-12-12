@@ -117,3 +117,46 @@ def test_tog_anbefales_foran_buss():
     assert lag_dom([buss, t], KL("22:00")).anbefalt == "23:05"
     hoved, senere = del_opp([buss, t], KL("22:00"))
     assert [a.tid for a in hoved] == ["22:40", "23:05"]  # bussen vises før toget, som alternativ
+
+
+# ---------- MIDLERTIDIG: testvarsel ----------
+import asyncio  # noqa: E402
+
+from knirkefritt_app.innstillinger import Strekning  # noqa: E402
+from knirkefritt_app.main import TZ, bft_tider, finn_buss_for_tog  # noqa: E402
+
+
+def _s(id, fra, til, transport="rail"):
+    return Strekning(id=id, fra=fra, fra_navn=id.split("-")[0].title(), til=til,
+                     til_navn=id.split("-")[1].title(), transport=transport)
+
+
+class FalskEntur:
+    def __init__(self, treff_etter: int | None):
+        self.kall, self.treff_etter = [], treff_etter
+
+    async def bussreiser(self, fra, til, antall=12, tid=None):
+        self.kall.append((fra, til, tid))
+        if self.treff_etter is not None and len(self.kall) > self.treff_etter:
+            return [[gange(3), kjoring("Sande stasjon (buss)", "Drammen", "10:05", "10:35")]]
+        return []
+
+
+def test_bft_tider_er_naa_og_kl_10_og_23_en_uke_frem():
+    t = datetime(2026, 12, 12, 14, 0, tzinfo=TZ)
+    tider = bft_tider(t)
+    assert tider[0] == t and tider[1].hour == 23 and len(tider) == 1 + 1 + 7 * 2
+
+
+def test_testvarsel_en_retning_per_par_og_bare_tog():
+    strekninger = [_s("sande-oslo", "A", "B"), _s("oslo-sande", "B", "A"), _s("x-y", "C", "D", "metro")]
+    entur = FalskEntur(None)
+    assert asyncio.run(finn_buss_for_tog(entur, strekninger, datetime(2026, 12, 12, 14, tzinfo=TZ))) is None
+    assert {(f, t) for f, t, _ in entur.kall} == {("A", "B")}
+
+
+def test_testvarsel_tekst_ved_treff():
+    entur = FalskEntur(2)
+    tekst = asyncio.run(finn_buss_for_tog(entur, [_s("sande-oslo", "A", "B")],
+                                          datetime(2026, 12, 12, 14, tzinfo=TZ)))
+    assert tekst.startswith("Buss for tog i Entur for Sande → Oslo, ") and "Si fra til Claude" in tekst

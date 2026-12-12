@@ -9,6 +9,7 @@
   - Går bussen fra en holdeplass utenfor stasjonen, legges gangtiden Entur oppgir til din egen gangtid.
 - Bygget med testdata i samme format som Entur, siden Vy ikke hadde lagt inn planlagt buss for tog da. Sjekkes mot ekte data neste gang.
 - `/api/ha` har `buss_for_tog` og `bytter` (for eksempel `["Drammen"]`), både for den anbefalte avgangen og for hver avgang.
+- **Midlertidig testvarsel:** Annenhver time ser backend etter buss for tog i Entur på togstrekningene dine, nå og kl. 10 og 23 hver dag den neste uka. Finner den noe, vises et blått banner øverst på Nå-skjermen: «🧪 Test: Buss for tog i Entur for Sande → Oslo S, lør. 19. des. 10:00. Si fra til Claude.» Fjernes når buss for tog er testet på ekte data.
 
 ## 0.5.6
 

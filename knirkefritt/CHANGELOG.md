@@ -6,7 +6,7 @@
   - Trykk på en linje for å se hver versjon av teksten med klokkeslett, også versjoner som er erstattet, for eksempel «Redusert hastighet: Skøyen» før den ble til «Normal hastighet».
   - Varsler med samme tittel slås sammen, for eksempel «Færre vogner · 3 varsler».
 - Knirkefritt henter varslene fra Entur hvert 5. minutt, også når appen ikke er åpen, og lagrer dem i `historikk.json`. Entur tar selv ikke vare på gamle versjoner, så historikken starter når du har oppdatert.
-- **Ankomsttid under Senere:** De kompakte radene viser når du er fremme, for eksempel «✓ fremme 13:11». Er avgangen forsinket, er både avgangs- og ankomsttiden gul. Har avviket en årsak, står den foran: «⚠ Signalfeil → 14:11». På smale skjermer står det bare «→ 13:11».
+- **Ankomsttid under Senere:** De kompakte radene viser avgang og ankomst som «13:08 → 13:41», med ikonet etter. Forsinket avgang har overstrøket planlagt tid over og gule tider: «13:44 → 14:17 ⚠». En ekte årsak, som «Signalfeil», står etter ikonet når det er plass.
 - `/api/ha` har feltet `historikk`, med linjer som «17:09–nå Normal hastighet: Skøyen».
 
 ## 0.4.6

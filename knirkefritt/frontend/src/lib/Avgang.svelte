@@ -18,7 +18,7 @@
   );
   // Tog: «R13». Andre: «4 Vestli via Majorstuen», siden flere linjer deler spor.
   const linje = $derived(transport === 'rail' || !a.retning ? a.linje : `${a.linje ?? ''} ${a.retning}`.trim());
-  // Kompakt: ikonet sier «i rute», teksten sier når du er fremme. «Signalfeil → 13:17» ved avvik.
+  // Kompakt: tiden sier «13:14 → 13:47», ikonet sier om noe er galt, og en ekte årsak står etter ikonet.
   // Forsinkelsen synes allerede på den gule avgangstiden, så bare ekte årsaker (f.eks. «Signalfeil») får plass.
   const kompaktGrunn = $derived(a.innstilt ? 'Innstilt' : a.grunner.filter((g) => !/^\+\d+ min/.test(g)).join(' · '));
   const gaa = $derived(gangtid && !a.innstilt ? gaaStatus(a, naa) : null);
@@ -45,15 +45,23 @@
 {:else}
 <li class="avgang {a.status} {merke ? `m-${merke}` : ''}" class:kompakt>
   <div class="tid">
-    <span class="planlagt" class:strek={a.innstilt || forsinket}>{klokke(a.planlagt_avgang)}</span>
-    {#if forsinket}<span class="forventet">{klokke(a.forventet_avgang)}</span>{/if}
+    {#if kompakt}
+      <!-- Kompakt: «13:14 → 13:47», med planlagt tid overstrøket over når den er forsinket -->
+      {#if forsinket}<span class="planlagt strek">{klokke(a.planlagt_avgang)}</span>{/if}
+      <span class="tidsrad">
+        <span class={forsinket ? 'forventet' : 'planlagt'} class:strek={a.innstilt}>{klokke(forsinket ? a.forventet_avgang : a.planlagt_avgang)}</span>
+        {#if !a.innstilt}<span class="ankomst" class:sen={forsinket}>{'→\u00a0'}{klokke(a.forventet_ankomst)}</span>{/if}
+      </span>
+    {:else}
+      <span class="planlagt" class:strek={a.innstilt || forsinket}>{klokke(a.planlagt_avgang)}</span>
+      {#if forsinket}<span class="forventet">{klokke(a.forventet_avgang)}</span>{/if}
+    {/if}
   </div>
   <div class="info">
     <div class="status">
       <span class="ikon"><Ikon navn={IKON[a.status]} str={kompakt ? 16 : 18} /></span>
       {#if kompakt}
-        {#if kompaktGrunn}<span class="grunn">{kompaktGrunn}</span>{/if}
-        {#if !a.innstilt}<span class="fremme">{#if !kompaktGrunn}<span class="lang">{'fremme\u00a0'}</span>{/if}<span class:smal={!kompaktGrunn}>{'→\u00a0'}</span>{klokke(a.forventet_ankomst)}</span>{/if}
+        {#if kompaktGrunn}<span class="grunn" class:fast={a.innstilt}>{kompaktGrunn}</span>{/if}
       {:else}
         <span>{tekst}</span>
       {/if}
@@ -109,6 +117,9 @@
     font-size: 22px;
     font-weight: 650;
     letter-spacing: -0.01em;
+  }
+  .kompakt .tid {
+    min-width: 116px; /* «13:14 → 13:47», så ikonene står på linje også for innstilte */
   }
   .kompakt .planlagt {
     font-size: 17px;
@@ -212,35 +223,29 @@
   .kompakt .status {
     min-width: 0;
   }
-  .fremme {
-    flex: none;
+  .tidsrad {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
     white-space: nowrap;
   }
-  .smal {
-    display: none;
+  .ankomst {
+    font-size: 15px;
+    color: var(--dempet);
+  }
+  .ankomst.sen {
+    color: var(--warn);
   }
   @media (max-width: 359px) {
-    /* Smal skjerm: ⚠ og gul ankomsttid sier at noe er galt, årsaken får ikke plass */
+    /* Smal skjerm: ⚠ og gul tid sier at noe er galt, årsaken får ikke plass (men «Innstilt» gjør) */
     .kompakt {
       gap: 10px;
-    }
-    .kompakt .tid {
-      min-width: 50px;
     }
     .kompakt .status {
       gap: 4px;
     }
-    .kompakt .grunn {
+    .kompakt .grunn:not(.fast) {
       display: none;
-    }
-    .kompakt .fremme .smal {
-      display: inline;
-    }
-    .fremme .lang {
-      display: none;
-    }
-    .fremme .smal {
-      display: inline;
     }
   }
   .kompakt .kort-tog,

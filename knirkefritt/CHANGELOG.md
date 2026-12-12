@@ -1,5 +1,12 @@
 # Endringslogg
 
+## 0.5.6
+
+- **Avvik er aldri knirkefritt:** En avgang med et pågående avvik, som «Stengt: Ål–Geilo», «Signalfeil» eller «Færre spor: Oslo S», hoppes over når den grønne avgangen velges, på samme måte som ståplass og kort tog. Den får merket AVVIK. Finnes det ingen avganger uten avvik, sier statuslinjen hva som er galt: «🟠 Stengt: Ål–Geilo · ta 15:04». Før ble F4 fra Gol vist som KNIRKEFRITT selv om Ål–Geilo var stengt.
+- Gjelder avviket alle avgangene, står det fortsatt én gang øverst og radene viser «I rute», men statuslinjen er knirk.
+- Forsinkelse under terskelen din gjør fortsatt ikke en avgang knirkete.
+- `/api/ha` har feltet `avvik` på hver avgang, og `beskrivelse` nevner avviket når et tidligere tog har ett.
+
 ## 0.5.5
 
 - **Avgangene sorteres etter når de faktisk går:** Listen sorteres etter forventet avgang, som en avgangstavle. Før ble den sortert etter planlagt tid, så 4 Vestli (planlagt 13:10, nå 13:14) sto foran 2 Østerås (13:13) og ble anbefalt, selv om Østerås gikk først og var fremme samtidig. Nå anbefales Østerås.

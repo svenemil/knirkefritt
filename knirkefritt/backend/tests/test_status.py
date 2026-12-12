@@ -316,3 +316,32 @@ def test_forsinket_avgang_sorteres_etter_ny_tid_og_anbefales_ikke_foran_en_som_g
     hoved, senere = del_opp([vestli, oster], naa)
     assert [a.tid for a in hoved + senere] == ["13:13", "13:10"]
     assert lag_dom([vestli, oster], naa).anbefalt == "13:13"
+
+
+STENGT = {"id": "s", "reportType": "incident", "summary": [{"value": "Stengt: Ål–Geilo", "language": "no"}],
+          "description": []}
+
+
+def test_avvik_er_aldri_knirkefritt():
+    """«Stengt: Ål–Geilo» på eneste tog: knirk med avviket som tittel, ikke knirkefritt."""
+    a = til_avgang(leg("15:04", situasjoner=[STENGT]), 3, [])
+    assert a.avvik == "Stengt: Ål–Geilo" and a.status == "knirk"
+    naa = datetime.fromisoformat("2026-12-08T13:00:00+01:00")
+    dom = lag_dom([a], naa)
+    assert (dom.status, dom.tittel, dom.anbefalt) == ("knirk", "Stengt: Ål–Geilo", "15:04")
+
+
+def test_avgang_uten_avvik_anbefales_foran_en_med():
+    med = til_avgang(leg("15:04", situasjoner=[STENGT]), 3, [])
+    uten = til_avgang(leg("15:34"), 3, [])
+    naa = datetime.fromisoformat("2026-12-08T13:00:00+01:00")
+    assert lag_dom([med, uten], naa).anbefalt == "15:34"
+
+
+def test_felles_avvik_gjor_hele_strekningen_knirkete():
+    """Gjelder avviket alle avgangene, står radene «I rute», men statusen er knirk."""
+    from knirkefritt_app.status import uten_felles_hendelser
+    alle = uten_felles_hendelser([til_avgang(leg(t, situasjoner=[STENGT]), 3, []) for t in ("15:04", "15:34")])
+    assert [a.status for a in alle] == ["knirkefritt", "knirkefritt"]
+    naa = datetime.fromisoformat("2026-12-08T13:00:00+01:00")
+    assert lag_dom(alle, naa).tittel == "Stengt: Ål–Geilo"

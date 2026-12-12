@@ -57,7 +57,8 @@
     }
     const t = merking.trangt;
     if (t) {
-      return { type: 'knirk', tittel: trangTittel(t), tekst: `ta ${klokke(t.planlagt_avgang)}${gaaTil(t)}` };
+      // «Stengt: Ål–Geilo · ta 15:04», ellers «Ståplass · ta 08:08, gå 07:50»
+      return { type: 'knirk', tittel: t.avvik ?? trangTittel(t), tekst: `ta ${klokke(t.planlagt_avgang)}${gaaTil(t)}` };
     }
     if (raskt) {
       return { type: 'knirk', tittel: 'Skynd deg', tekst: `ta ${klokke(raskt.planlagt_avgang)}, gå senest ${klokke(raskt.gaa_senest_rask)}` };

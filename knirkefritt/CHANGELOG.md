@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.5.4
+
+- **Reisen først når du åpner en avgang i den enkle visningen:** Første linje er «13:00 → 13:05», altså når den går og når du er fremme. Er avgangen forsinket, står linjen i gult. «fremme 13:05» er tatt bort fra linjen med spor, siden tiden står over.
+
 ## 0.5.3
 
 - **Forsinkelsen stemmer med klokkeslettene:** Forsinkelsen regnes ut fra tidene slik de vises, uten sekunder. Før kunne det stå «~~12:38~~ +2 min → 12:39» når toget var 1 min 40 s forsinket. Nå står det «+1 min».

@@ -40,7 +40,6 @@
               <span class="periode">{periode(h)}</span>
               <span class="tittel">
                 {h.tittel}{#if tillegg(h)}<span class="tillegg">· {tillegg(h)}</span>{/if}
-                {#if h.avganger?.length}<span class="avganger">{avganger(h.avganger)}</span>{/if}
               </span>
             </summary>
             <ol>
@@ -50,7 +49,7 @@
                   <span>
                     {#if v.tittel !== h.tittel || h.antall > 1}<b>{v.tittel}</b>{/if}
                     {#if v.tekst || v.avganger?.length}
-                      <span class="tekst">{#if v.avganger?.length}<span class="hvilke">{avganger(v.avganger, 2)}:</span>{/if}{v.tekst ?? ''}</span>
+                      <span class="tekst">{#if v.avganger?.length}<span class="hvilke">{avganger(v.avganger)}:</span>{/if}{v.tekst ?? ''}</span>
                     {/if}
                   </span>
                 </li>
@@ -147,14 +146,6 @@
   }
   .tekst {
     color: var(--dempet);
-  }
-  .avganger {
-    display: block;
-    margin-top: 2px;
-    color: var(--dempet);
-    font-size: 14px;
-    font-weight: 400;
-    font-variant-numeric: tabular-nums;
   }
   .hvilke {
     margin-right: 0.3em;

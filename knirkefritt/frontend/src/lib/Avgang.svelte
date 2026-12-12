@@ -48,7 +48,7 @@
   <!-- Utvidet rad: («13:00 → 13:05»), «Gå 12:41 · om 3 min», «Spor 2 · … · avgang om 9 min · mye plass», avvik -->
   <div class="mer">
     {#if reise && !a.innstilt}
-      <p class="reise" class:sen={forsinket}>{klokke(a.forventet_avgang)}{'\u00a0→\u00a0'}{klokke(a.forventet_ankomst)}</p>
+      <p class="reise">{klokke(a.forventet_avgang)}{'\u00a0→\u00a0'}{klokke(a.forventet_ankomst)}</p>
     {/if}
     {#if gaa && gaa.type !== 'paa_vei'}<p class="gaa {gaa.type}">{gaaTekst(gaa)}</p>{/if}
     <p>{[forste, !a.innstilt && `avgang ${omTekst(a.forventet_avgang)}`, beleggNavn].filter(Boolean).join(' · ')}</p>
@@ -172,13 +172,9 @@
     margin: 0 0 2px;
   }
   .mer .reise {
-    color: var(--fg);
     font-size: 15px;
     font-weight: 550;
     font-variant-numeric: tabular-nums;
-  }
-  .mer .reise.sen {
-    color: var(--warn);
   }
   .mer .gaa {
     margin: 0 0 2px;

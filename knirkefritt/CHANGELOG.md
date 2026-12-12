@@ -2,7 +2,7 @@
 
 ## 0.5.4
 
-- **Reisen først når du åpner en avgang i den enkle visningen:** Første linje er «13:00 → 13:05», altså når den går og når du er fremme. Er avgangen forsinket, står linjen i gult. «fremme 13:05» er tatt bort fra linjen med spor, siden tiden står over.
+- **Reisen først når du åpner en avgang i den enkle visningen:** Første linje er «13:00 → 13:05», altså når den går og når du er fremme. Linjen har samme dempede farge som resten av teksten. «fremme 13:05» er tatt bort fra linjen med spor, siden tiden står over.
 
 ## 0.5.3
 

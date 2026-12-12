@@ -414,7 +414,8 @@ async def api_ha(request: Request):
 
     beskrivelse = svar.dom.undertekst
     if trangt:
-        beskrivelse += (f" · {trangt.tid} har bare ståplass" if trangt.belegg in ("staaplass", "fullt")
+        beskrivelse += (f" · {trangt.tid}: {trangt.avvik}" if trangt.avvik
+                        else f" · {trangt.tid} har bare ståplass" if trangt.belegg in ("staaplass", "fullt")
                         else f" · {trangt.tid} er et kort tog")
     if raskt:
         beskrivelse += (f" · eller skynd deg til {raskt.tid} (gå senest {raskt.gaa_senest_rask:%H:%M}, "
@@ -474,7 +475,7 @@ async def api_ha(request: Request):
              "forventet": a.forventet_avgang.strftime("%H:%M"), "grunner": a.grunner,
              "gaa_senest": a.gaa_senest.strftime("%H:%M"),
              "gaa_senest_rask": a.gaa_senest_rask.strftime("%H:%M"), "knirkefri": a.tid == svar.dom.anbefalt,
-             "belegg": a.belegg, "kort_tog": a.kort_tog, "vogner": a.vogner}
+             "belegg": a.belegg, "kort_tog": a.kort_tog, "vogner": a.vogner, "avvik": a.avvik}
             for a in svar.avganger
         ],
         "meldinger": [f"{m.tittel} ({', '.join(m.avganger)})" if m.avganger else m.tittel

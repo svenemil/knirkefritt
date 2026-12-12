@@ -66,6 +66,7 @@ class Avgang(BaseModel):
     belegg: Belegg | None = None  # der du går på; avgjør om du får sitteplass
     kort_tog: bool = False  # færre vogner enn vanlig
     vogner: str | None = None  # «5 av 10», når Vy oppgir det
+    avvik: str | None = None  # pågående hendelse, f.eks. «Stengt: Ål–Geilo»; gjør avgangen knirkete
 
     @property
     def tid(self) -> str:
@@ -123,6 +124,9 @@ def til_avgang(leg: dict, terskel_min: int, mine_avganger: list[str],
 
     meldinger = [m for s in leg.get("situations") or [] if (m := til_melding(s))]
     kort_tog, vogner = _kort_tog(meldinger)
+    # Akutte hendelser (ikke «Færre vogner», som har egen regel)
+    avvik = None if innstilt else next((m.tittel for m in meldinger if m.hendelse
+                                         and m.tittel.strip().lower() not in KORT_TOG_TITLER), None)
 
     grunner: list[str] = []
     if innstilt:
@@ -133,8 +137,8 @@ def til_avgang(leg: dict, terskel_min: int, mine_avganger: list[str],
             grunner.append(f"+{forsinkelse} min")
         elif forsinkelse_ank >= terskel_min:
             grunner.append(f"+{forsinkelse_ank} min ved ankomst")
-        if any(m.hendelse for m in meldinger):
-            grunner.append(next(m.tittel for m in meldinger if m.hendelse))
+        if avvik:
+            grunner.append(avvik)
         status = "knirk" if grunner else "knirkefritt"
 
     return Avgang(
@@ -157,6 +161,7 @@ def til_avgang(leg: dict, terskel_min: int, mine_avganger: list[str],
         gaa_senest=forventet - timedelta(minutes=gangtid_min),
         belegg=BELEGG.get(fra.get("occupancyStatus") or ""),
         kort_tog=kort_tog,
+        avvik=avvik,
         vogner=vogner,
         gaa_senest_rask=forventet - timedelta(
             minutes=gangtid_min if gangtid_rask_min is None else gangtid_rask_min),
@@ -173,16 +178,17 @@ def _kort_tog(meldinger: list[Melding]) -> tuple[bool, str | None]:
 
 
 def trangt(a: Avgang) -> bool:
-    """Gir avgangen en knirkete tur? Ståplass eller fullt, eller kort tog uten mye plass.
+    """Gir avgangen en knirkete tur? Ståplass eller fullt, kort tog uten mye plass, eller et avvik
+    som «Stengt: Ål–Geilo» eller «Færre spor: Oslo S».
 
     Kort tog med mye plass er bare halvknirk: det kan fortsatt anbefales.
     """
-    return a.belegg in TRANGT or (a.kort_tog and a.belegg != "mye_plass")
+    return bool(a.avvik) or a.belegg in TRANGT or (a.kort_tog and a.belegg != "mye_plass")
 
 
 def trang_tittel(a: Avgang) -> str:
-    """«Fullt», «Ståplass» eller «Kort tog»: det verste som gjelder."""
-    return {"fullt": "Fullt", "staaplass": "Ståplass"}.get(a.belegg or "", "Kort tog")
+    """Avviket («Stengt: Ål–Geilo»), ellers «Fullt», «Ståplass» eller «Kort tog»: det verste som gjelder."""
+    return a.avvik or {"fullt": "Fullt", "staaplass": "Ståplass"}.get(a.belegg or "", "Kort tog")
 
 
 def halvknirk(a: Avgang) -> bool:

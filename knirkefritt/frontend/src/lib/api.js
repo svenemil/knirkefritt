@@ -118,14 +118,14 @@ export const parNavn = (s) => `${s.fra_navn} ⇄ ${s.til_navn}`;
 export const TRANGT = new Set(['staaplass', 'fullt']);
 
 /** Knirkete tur: ståplass eller fullt, eller kort tog uten mye plass (samme regel som backend). */
-export const erTrangt = (a) => TRANGT.has(a.belegg) || (a.kort_tog && a.belegg !== 'mye_plass');
+export const erTrangt = (a) => Boolean(a.avvik) || TRANGT.has(a.belegg) || (a.kort_tog && a.belegg !== 'mye_plass');
 /** Kort tog med mye plass: kan fortsatt anbefales, men er halvknirk. */
 export const erHalvknirk = (a) => a.kort_tog && a.belegg === 'mye_plass';
 /** Vy sitt varsel om kort tog. Det vises på avgangen, ikke som eget panel. */
 export const erKortTogMelding = (m) => ['færre vogner', 'fewer carriages'].includes(m.tittel.trim().toLowerCase());
 
-/** «Fullt», «Ståplass» eller «Kort tog». */
-export const trangTittel = (a) => ({ fullt: 'Fullt', staaplass: 'Ståplass' })[a.belegg] ?? 'Kort tog';
+/** «Avvik», «Fullt», «Ståplass» eller «Kort tog» (til merket på avgangen; selve avviket står i teksten). */
+export const trangTittel = (a) => (a.avvik ? 'Avvik' : ({ fullt: 'Fullt', staaplass: 'Ståplass' })[a.belegg] ?? 'Kort tog');
 
 /**
  * Merker listen. Knirkefri er den tidligste avgangen du rekker uten å løpe, som ikke er innstilt,
@@ -140,7 +140,7 @@ export function merkAvganger(liste, gangtid, naa = new Date()) {
   const merke = (a) => {
     if (a === knirkefri) return erHalvknirk(a) ? 'halvknirk' : 'knirkefritt';
     if (a.innstilt) return null;
-    if (knirkefri && a.planlagt_avgang > knirkefri.planlagt_avgang) return null;
+    if (knirkefri && a.forventet_avgang > knirkefri.forventet_avgang) return null;
     const g = gaaStatus(a, naa);
     if (g.type === 'paa_vei') return gangtid ? 'paa_vei' : null;
     if (erTrangt(a)) return 'staaplass';

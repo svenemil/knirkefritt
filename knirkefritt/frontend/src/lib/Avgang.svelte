@@ -18,6 +18,9 @@
   );
   // Tog: «R13». Andre: «4 Vestli via Majorstuen», siden flere linjer deler spor.
   const linje = $derived(transport === 'rail' || !a.retning ? a.linje : `${a.linje ?? ''} ${a.retning}`.trim());
+  // Kompakt: ikonet sier «i rute», teksten sier når du er fremme. «Signalfeil → 13:17» ved avvik.
+  // Forsinkelsen synes allerede på den gule avgangstiden, så bare ekte årsaker (f.eks. «Signalfeil») får plass.
+  const kompaktGrunn = $derived(a.innstilt ? 'Innstilt' : a.grunner.filter((g) => !/^\+\d+ min/.test(g)).join(' · '));
   const gaa = $derived(gangtid && !a.innstilt ? gaaStatus(a, naa) : null);
   const detaljer = $derived(
     [a.spor && `Spor ${a.spor}`, linje, !a.innstilt && `fremme ${klokke(a.forventet_ankomst)}`]
@@ -48,7 +51,12 @@
   <div class="info">
     <div class="status">
       <span class="ikon"><Ikon navn={IKON[a.status]} str={kompakt ? 16 : 18} /></span>
-      <span class:grunn={kompakt}>{tekst}</span>
+      {#if kompakt}
+        {#if kompaktGrunn}<span class="grunn">{kompaktGrunn}</span>{/if}
+        {#if !a.innstilt}<span class="fremme">{#if !kompaktGrunn}<span class="lang">{'fremme\u00a0'}</span>{/if}<span class:smal={!kompaktGrunn}>{'→\u00a0'}</span>{klokke(a.forventet_ankomst)}</span>{/if}
+      {:else}
+        <span>{tekst}</span>
+      {/if}
       {#if merkeTekst}<span class="merke">{merkeTekst}</span>{/if}
       {#if kompakt && kort}<button class="kort-tog" onclick={() => (visKort = !visKort)} aria-expanded={visKort}>kort tog</button>{/if}
       {#if kompakt && a.belegg}<span class="belegg-liten"><Belegg belegg={a.belegg} /></span>{/if}
@@ -196,13 +204,44 @@
     font-size: 14px;
   }
   .grunn {
-    min-width: 0;
+    min-width: 2.5em;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .kompakt .status {
     min-width: 0;
+  }
+  .fremme {
+    flex: none;
+    white-space: nowrap;
+  }
+  .smal {
+    display: none;
+  }
+  @media (max-width: 359px) {
+    /* Smal skjerm: ⚠ og gul ankomsttid sier at noe er galt, årsaken får ikke plass */
+    .kompakt {
+      gap: 10px;
+    }
+    .kompakt .tid {
+      min-width: 50px;
+    }
+    .kompakt .status {
+      gap: 4px;
+    }
+    .kompakt .grunn {
+      display: none;
+    }
+    .kompakt .fremme .smal {
+      display: inline;
+    }
+    .fremme .lang {
+      display: none;
+    }
+    .fremme .smal {
+      display: inline;
+    }
   }
   .kompakt .kort-tog,
   .gaa-liten {
@@ -232,6 +271,11 @@
   }
   .belegg-liten + .gaa-liten {
     margin-left: 10px;
+  }
+  @media (max-width: 359px) {
+    .belegg-liten + .gaa-liten {
+      margin-left: 6px;
+    }
   }
   .gaa-liten {
     margin-left: auto;

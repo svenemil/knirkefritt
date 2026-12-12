@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.5.3
+
+- **Forsinkelsen stemmer med klokkeslettene:** Forsinkelsen regnes ut fra tidene slik de vises, uten sekunder. Før kunne det stå «~~12:38~~ +2 min → 12:39» når toget var 1 min 40 s forsinket. Nå står det «+1 min».
+
 ## 0.5.2
 
 - **Åpnede rader under Senere ligner de store kortene:** Informasjonen står venstrejustert under tiden, med «Gå 14:24 · om 50 min» først og «Spor 2 · RE11 · avgang om 2 t 7 min · mye plass» under. Teksten får hele bredden, så den sjelden brytes over to linjer.

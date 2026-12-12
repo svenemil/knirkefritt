@@ -297,3 +297,12 @@ def test_senere_viser_avganger_frem_til_horisonten():
     assert [a.tid for a in senere] == ["08:38", "09:08", "09:38", "10:08"]  # minst 4, som før
     _, senere = del_opp(alle, KL("07:30"), til=KL("11:00"))
     assert [a.tid for a in senere][-1] == "10:38"
+
+
+def test_forsinkelsen_stemmer_med_klokkeslettene_som_vises():
+    """12:38 → 12:39:40 vises som «12:39», så forsinkelsen er +1 min, ikke +2."""
+    from knirkefritt_app.status import _minutter
+    t = lambda k: datetime.fromisoformat(f"2026-12-12T{k}+01:00")  # noqa: E731
+    assert _minutter(t("12:38:00"), t("12:39:40")) == 1
+    assert _minutter(t("12:38:00"), t("12:38:50")) == 0
+    assert _minutter(t("12:38:30"), t("12:40:10")) == 2

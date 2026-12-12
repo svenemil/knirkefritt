@@ -181,7 +181,7 @@
 
 {#if feil}<p class="feil">{feil}</p>{/if}
 
-<p class="om">Knirkefritt v0.4 · Data fra Entur</p>
+<p class="om">Knirkefritt v0.5 · Data fra Entur</p>
 
 <style>
   h1 {

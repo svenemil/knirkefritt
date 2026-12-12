@@ -230,9 +230,10 @@ En ferdig **blueprint** følger med i v0.7.
 
 Byttet med statistikken fordi buss for tog er en stor knirk.
 
-1. Nå-skjermen tar med reiser med buss for tog (også bytte, for eksempel buss Sande–Drammen og tog videre). Status «Buss for tog» er alltid knirk.
-2. Varsler (Entur SX) med årsak, for eksempel «Planlagt arbeid: Drammen–Stokke».
-3. Planlagt arbeid vises på forhånd, og HA kan varsle kvelden før.
+1. ✅ (0.5.0) Historikk over varsler de siste 24 timene. Backend henter varslene fra Entur hvert 5. minutt (`situations` for kodeområdene til linjene, Vy ligger under NSB) og lagrer hver ny versjon i `historikk.json`. Visningen er en tidslinje nederst, lukket som standard.
+2. Nå-skjermen tar med reiser med buss for tog (også bytte, for eksempel buss Sande–Drammen og tog videre). Status «Buss for tog» er alltid knirk.
+3. Varsler (Entur SX) med årsak, for eksempel «Planlagt arbeid: Drammen–Stokke».
+4. Planlagt arbeid vises på forhånd, og HA kan varsle kvelden før.
 
 ## Deretter: v0.6 statistikk
 

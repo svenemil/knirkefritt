@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import Ikon from './Ikon.svelte';
   import Avgang from './Avgang.svelte';
+  import Historikk from './Historikk.svelte';
   import Transport from './Transport.svelte';
   import StrekningsArk from './StrekningsArk.svelte';
   import { hentNaa, lagretNaa, klokke, minutterTil, merkAvganger, hentInnstillinger, velgStrekning, erHalvknirk, trangTittel, erKortTogMelding } from './api.js';
@@ -226,6 +227,8 @@
   {/if}
 
   {/if}
+
+  <Historikk hendelser={data.historikk ?? []} naa={naaTid} />
 
   <p class="oppdatert">
     {#if fraCache && feil}

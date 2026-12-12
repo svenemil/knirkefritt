@@ -37,8 +37,8 @@ from .innstillinger import (
 )
 from .profil import AktivStrekning, aktiv_strekning, velg_strekning
 from .status import (
-    Avgang, Dom, Melding, del_opp, lag_dom, paa_vei, samle_meldinger, skynd_deg, staaplass, til_avgang,
-    til_melding, trang_tittel, uten_felles_hendelser,
+    Avgang, Dom, Melding, del_opp, lag_dom, nyttige_bussreiser, paa_vei, samle_meldinger, skynd_deg, staaplass,
+    til_avgang, til_bussreise, til_melding, trang_tittel, uten_felles_hendelser,
 )
 
 TZ = ZoneInfo("Europe/Oslo")
@@ -147,15 +147,25 @@ async def _beregn(entur: EnturKlient, innst: Innstillinger, s: Strekning, tid: d
     """Henter avganger for én strekning og gir (hovedavganger, senere, dom, intervall i minutter, meldinger)."""
     mine = [t for v in innst.pendling.vinduer if v.strekning == s.id for t in v.mine_avganger]
     legs = await entur.direkte_reiser(s.fra, s.til, antall=20, modus=s.transport)
-    if not legs and s.transport == "rail":
-        situasjoner = await entur.buss_for_tog(s.fra, s.til)
-        if situasjoner is not None:
-            return [], [], await _buss_for_tog_dom(entur, s, tid), None, \
-                [m for sit in situasjoner if (m := til_melding(sit))]
-    alle = uten_felles_hendelser([til_avgang(leg, innst.terskel_forsinkelse_min, mine,
-                                             s.gangtid_min, s.gangtid_rask_min) for leg in legs])
+    tog = [til_avgang(leg, innst.terskel_forsinkelse_min, mine, s.gangtid_min, s.gangtid_rask_min) for leg in legs]
+    # Buss for tog: egne avganger, også med bytte, når de er fremme før neste tog
+    busser: list[Avgang] = []
+    if s.transport == "rail":
+        try:
+            reiser = await entur.bussreiser(s.fra, s.til)
+        except EnturFeil as e:
+            log.warning("Buss for tog: %s", e)
+            reiser = []
+        busser = nyttige_bussreiser([til_bussreise(r, innst.terskel_forsinkelse_min, mine, s.gangtid_min,
+                                                   s.gangtid_rask_min) for r in reiser], tog)
+    alle = uten_felles_hendelser(tog + busser)
     hoved, senere = del_opp(alle, tid, til=_horisont(innst, s, tid))
-    return hoved, senere, lag_dom(alle, tid), _intervall(alle), samle_meldinger(hoved + senere)
+    dom = lag_dom(alle, tid)
+    if busser and not tog:
+        # Bare buss: når går toget igjen? «Buss for tog · ta 22:54, gå 22:40 · neste vanlige tog man. 06:34»
+        neste = await _buss_for_tog_dom(entur, s, tid)
+        dom = dom.model_copy(update={"undertekst": f"{dom.undertekst} · {neste.undertekst}"})
+    return hoved, senere, dom, _intervall(tog), samle_meldinger(hoved + senere)
 
 
 HORISONT = timedelta(hours=3)
@@ -414,7 +424,8 @@ async def api_ha(request: Request):
 
     beskrivelse = svar.dom.undertekst
     if trangt:
-        beskrivelse += (f" · {trangt.tid}: {trangt.avvik}" if trangt.avvik
+        beskrivelse += (f" · {trangt.tid}: {trangt.linje} ({trangt.avvik.lower()})" if trangt.buss_for_tog
+                        else f" · {trangt.tid}: {trangt.avvik}" if trangt.avvik
                         else f" · {trangt.tid} har bare ståplass" if trangt.belegg in ("staaplass", "fullt")
                         else f" · {trangt.tid} er et kort tog")
     if raskt:
@@ -439,6 +450,8 @@ async def api_ha(request: Request):
         "belegg": anbefalt.belegg if anbefalt else None,
         "kort_tog": anbefalt.kort_tog if anbefalt else None,
         "vogner": anbefalt.vogner if anbefalt else None,
+        "buss_for_tog": anbefalt.buss_for_tog if anbefalt else False,
+        "bytter": [d.til for d in anbefalt.deler[:-1]] if anbefalt else [],
         "paa_vei": {
             "tid": underveis.tid,
             "forventet": underveis.forventet_avgang.strftime("%H:%M"),
@@ -475,7 +488,8 @@ async def api_ha(request: Request):
              "forventet": a.forventet_avgang.strftime("%H:%M"), "grunner": a.grunner,
              "gaa_senest": a.gaa_senest.strftime("%H:%M"),
              "gaa_senest_rask": a.gaa_senest_rask.strftime("%H:%M"), "knirkefri": a.tid == svar.dom.anbefalt,
-             "belegg": a.belegg, "kort_tog": a.kort_tog, "vogner": a.vogner, "avvik": a.avvik}
+             "belegg": a.belegg, "kort_tog": a.kort_tog, "vogner": a.vogner, "avvik": a.avvik,
+             "buss_for_tog": a.buss_for_tog, "bytter": [d.til for d in a.deler[:-1]]}
             for a in svar.avganger
         ],
         "meldinger": [f"{m.tittel} ({', '.join(m.avganger)})" if m.avganger else m.tittel

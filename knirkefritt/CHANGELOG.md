@@ -1,5 +1,15 @@
 # Endringslogg
 
+## 0.5.7
+
+- **Buss for tog som avganger i listen (enkel versjon):** Går det buss for tog, står bussene i listen sammen med togene, med bussikon og merket BUSS FOR TOG, eller «buss · 1 bytte» under Senere.
+  - Bytte er lov når minst én del er buss for tog, for eksempel buss Sande → Drammen og R13 videre. Reiser med bare tog og bytte er fortsatt ikke med.
+  - De to første delene vises med tider, holdeplass og spor: «🚌 22:54 Sande (buss) → Drammen 23:25», «🚆 R13 23:35 Drammen spor 3 → Oslo S 23:58». Er det flere bytter, står det «… 1 bytte til · fremme Oslo S 23:58».
+  - Buss for tog er alltid knirk. Går det tog, anbefales toget, og bussen vises bare når den er fremme før neste tog. Går det bare buss: «🟠 Buss for tog · ta 22:54, gå 22:41 · neste vanlige tog man. 06:34».
+  - Går bussen fra en holdeplass utenfor stasjonen, legges gangtiden Entur oppgir til din egen gangtid.
+- Bygget med testdata i samme format som Entur, siden Vy ikke hadde lagt inn planlagt buss for tog da. Sjekkes mot ekte data neste gang.
+- `/api/ha` har `buss_for_tog` og `bytter` (for eksempel `["Drammen"]`), både for den anbefalte avgangen og for hver avgang.
+
 ## 0.5.6
 
 - **Avvik er aldri knirkefritt:** En avgang med et pågående avvik, som «Stengt: Ål–Geilo», «Signalfeil» eller «Færre spor: Oslo S», hoppes over når den grønne avgangen velges, på samme måte som ståplass og kort tog. Den får merket AVVIK. Finnes det ingen avganger uten avvik, sier statuslinjen hva som er galt: «🟠 Stengt: Ål–Geilo · ta 15:04». Før ble F4 fra Gol vist som KNIRKEFRITT selv om Ål–Geilo var stengt.

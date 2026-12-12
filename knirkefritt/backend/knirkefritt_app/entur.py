@@ -38,6 +38,9 @@ query Reiser($fra: String!, $til: String!, $antall: Int!, $tid: DateTime, $vindu
       legs {
         mode
         transportSubmode
+        duration
+        fromPlace { name }
+        toPlace { name }
         line { id publicCode }
         serviceJourney { id }
         intermediateQuays { stopPlace { id parent { id } } }
@@ -94,6 +97,13 @@ def kodeomraader(linjer: set[str]) -> list[str]:
     return sorted(ut)
 
 
+BUSS_FOR_TOG = "{transportMode: rail}, {transportMode: bus, transportSubModes: [railReplacementBus]}"
+
+
+def _er_buss_for_tog(leg: dict) -> bool:
+    return leg["mode"] == "bus" and leg.get("transportSubmode") == "railReplacementBus"
+
+
 class EnturFeil(Exception):
     pass
 
@@ -129,8 +139,7 @@ class EnturKlient:
 
     async def buss_for_tog(self, fra: str, til: str, tid: datetime | None = None) -> list[dict] | None:
         """Går det buss for tog på strekningen? None hvis ikke, ellers Entur-situasjonene (kan være tom)."""
-        moduser_gql = "{transportMode: rail}, {transportMode: bus, transportSubModes: [railReplacementBus]}"
-        moenstre = await self._reiser(fra, til, 6, tid, moduser_gql)
+        moenstre = await self._reiser(fra, til, 6, tid, BUSS_FOR_TOG)
         legs = [leg for m in moenstre for leg in m["legs"]]
         if not any(leg.get("transportSubmode") == "railReplacementBus" for leg in legs):
             return None
@@ -139,6 +148,21 @@ class EnturKlient:
             for sit in leg.get("situations") or []:
                 situasjoner.setdefault(sit.get("id") or str(sit.get("summary")), sit)
         return list(situasjoner.values())
+
+    async def bussreiser(self, fra: str, til: str, antall: int = 12,
+                         tid: datetime | None = None) -> list[list[dict]]:
+        """Reiser med buss for tog på minst én del, som lister av «legs» (gange medregnet).
+
+        Her er bytte lov, siden det er Vy som har bestemt det: buss Sande → Drammen og R13 videre.
+        Reiser med bare tog og bytte er ikke med.
+        """
+        reiser = []
+        for moenster in await self._reiser(fra, til, antall, tid, BUSS_FOR_TOG):
+            kjoring = [leg for leg in moenster["legs"] if leg["mode"] != "foot"]
+            if (any(_er_buss_for_tog(leg) for leg in kjoring)
+                    and all(leg["mode"] == "rail" or _er_buss_for_tog(leg) for leg in kjoring)):
+                reiser.append(moenster["legs"])
+        return reiser
 
     async def varsler(self, kodeomraader: list[str]) -> list[dict]:
         """Alle aktive avviksvarsler (SX) i kodeområdene, med linjene de gjelder."""

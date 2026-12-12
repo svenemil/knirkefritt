@@ -13,6 +13,10 @@
   const kort = $derived(a.kort_tog && !a.innstilt ? (a.vogner ? `${a.vogner} vogner` : 'kort tog') : null);
 
   const IKON = { knirkefritt: 'ok', knirk: 'knirk', innstilt: 'innstilt' };
+  const ikon = $derived(a.buss_for_tog && !a.innstilt ? 'buss' : IKON[a.status]);
+  // Buss for tog: de to første delene av reisen, og hvor mange bytter som kommer etter
+  const viste = $derived(a.deler?.slice(0, 2) ?? []);
+  const resten = $derived((a.deler?.length ?? 0) - 2);
   const forsinket = $derived(a.forsinkelse_min > 0 && !a.innstilt);
   const tekst = $derived(
     a.grunner.length ? a.grunner.join(' · ') : a.forsinkelse_min > 0 ? `+${a.forsinkelse_min} min` : 'I rute',
@@ -21,7 +25,9 @@
   const linje = $derived(transport === 'rail' || !a.retning ? a.linje : `${a.linje ?? ''} ${a.retning}`.trim());
   // Kompakt: tiden sier «13:14 → 13:47», ikonet sier om noe er galt, og en ekte årsak står etter ikonet.
   // Forsinkelsen synes allerede på den gule avgangstiden, så bare ekte årsaker (f.eks. «Signalfeil») får plass.
-  const kompaktGrunn = $derived(a.innstilt ? 'Innstilt' : a.grunner.filter((g) => !/^\+\d+ min/.test(g)).join(' · '));
+  const kompaktGrunn = $derived(
+    a.innstilt ? 'Innstilt' : a.grunner.filter((g) => !/^\+\d+ min/.test(g) && g !== 'Buss for tog').join(' · '),
+  );
   const gaa = $derived(gangtid && !a.innstilt ? gaaStatus(a, naa) : null);
   // «Spor 2 · R13». Ankomsttiden står ved avgangstiden.
   const detaljer = $derived([a.spor && `Spor ${a.spor}`, linje].filter(Boolean).join(' · '));
@@ -29,10 +35,10 @@
   const storGrunn = $derived(
     a.innstilt
       ? ['Innstilt', a.meldinger[0]?.tittel].filter(Boolean).join(' · ')
-      : a.grunner.filter((g) => !/^\+\d+ min$/.test(g)).join(' · '), // «+6 min» står ved den overstrøkne tiden
+      : a.grunner.filter((g) => !/^\+\d+ min$/.test(g) && g !== 'Buss for tog').join(' · '), // «+6 min» står ved tiden, «Buss for tog» i merket
   );
   // «+6 min» synes allerede på den overstrøkne tiden
-  const merAvvik = $derived(a.grunner.filter((g) => !/^\+\d+ min$/.test(g)).join(' · '));
+  const merAvvik = $derived(a.grunner.filter((g) => !/^\+\d+ min$/.test(g) && g !== 'Buss for tog').join(' · '));
   const BELEGG = { mye_plass: 'mye plass', faa_seter: 'få seter', staaplass: 'ståplass', fullt: 'fullt' };
   const beleggNavn = $derived(!a.innstilt && BELEGG[a.belegg]);
   const andreMeldinger = $derived(a.meldinger.filter((m) => !erKortTogMelding(m) && !a.grunner.includes(m.tittel)));
@@ -44,6 +50,18 @@
   }
 </script>
 
+{#snippet reisedeler()}
+  <!-- 🚌 22:54 Sande (buss) → Drammen 23:25 / 🚆 R13 23:35 Drammen spor 3 → Oslo S 23:58 -->
+  {#each viste as d, i (i)}
+    <p class="del">
+      <span class="del-ikon"><Ikon navn={d.buss ? 'buss' : 'tog'} str={15} /></span>
+      <span>{d.buss ? '' : `${d.linje ?? ''} `}{klokke(d.avgang)} {d.fra}{d.spor ? ` spor ${d.spor}` : ''} → {d.til} {klokke(d.ankomst)}</span>
+    </p>
+  {/each}
+  {#if resten > 0}
+    <p class="del">… {resten} bytte{resten > 1 ? 'r' : ''} til · fremme {a.deler.at(-1).til} {klokke(a.forventet_ankomst)}</p>
+  {/if}
+{/snippet}
 {#snippet mer(forste, reise = false)}
   <!-- Utvidet rad: («13:00 → 13:05»), «Gå 12:41 · om 3 min», «Spor 2 · … · avgang om 9 min · mye plass», avvik -->
   <div class="mer">
@@ -51,7 +69,8 @@
       <p class="reise">{klokke(a.forventet_avgang)}{'\u00a0→\u00a0'}{klokke(a.forventet_ankomst)}</p>
     {/if}
     {#if gaa && gaa.type !== 'paa_vei'}<p class="gaa {gaa.type}">{gaaTekst(gaa)}</p>{/if}
-    <p>{[forste, !a.innstilt && `avgang ${omTekst(a.forventet_avgang)}`, beleggNavn].filter(Boolean).join(' · ')}</p>
+    {#if a.buss_for_tog}{@render reisedeler()}{/if}
+    <p>{[a.buss_for_tog ? '' : forste, !a.innstilt && `avgang ${omTekst(a.forventet_avgang)}`, beleggNavn].filter(Boolean).join(' · ')}</p>
     {#if merAvvik}<p class="avvik">{merAvvik}</p>{/if}
     {#each andreMeldinger as m (m.tittel)}<p class="avvik">{m.tittel}{#if m.tekst}<span class="tekst">{m.tekst}</span>{/if}</p>{/each}
     {#if kort && kortForklaring}<p class="forklaring">{kortForklaring}</p>{/if}
@@ -66,7 +85,7 @@
       </span>
       <span class="linje">{linje}{#if kort}<span class="kort-tog etter">· kort tog</span>{/if}</span>
       <span class="status">
-        <span class="ikon"><Ikon navn={IKON[a.status]} str={16} /></span>
+        <span class="ikon"><Ikon navn={ikon} str={16} /></span>
         {#if kompaktGrunn}<span class="grunn">{kompaktGrunn}</span>{/if}
       </span>
       {#if gaa}
@@ -95,9 +114,10 @@
     <button class="rad" onclick={() => (apen = !apen)} aria-expanded={apen}>
       {@render tider()}
       <span class="status">
-        <span class="ikon"><Ikon navn={IKON[a.status]} str={16} /></span>
+        <span class="ikon"><Ikon navn={ikon} str={16} /></span>
         {#if kompaktGrunn}<span class="grunn" class:fast={a.innstilt}>{kompaktGrunn}</span>{/if}
         {#if kort}<span class="kort-tog">kort tog</span>{/if}
+        {#if a.buss_for_tog && !a.innstilt}<span class="kort-tog">{'buss'}<span class="bytter">{a.bytter ? ` · ${a.bytter} bytte${a.bytter > 1 ? 'r' : ''}` : ''}</span></span>{/if}
         {#if a.belegg}<span class="belegg-liten"><Belegg belegg={a.belegg} /></span>{/if}
         {#if gaa}
           <span class="gaa-liten {gaa.type}">{gaa.type === 'rolig' ? `gå ${gaa.tid}` : gaa.type === 'paa_vei' ? (gaa.om > 0 ? `går om ${gaa.om} min` : 'går nå') : 'skynd deg'}</span>
@@ -112,7 +132,7 @@
   <li class="avgang stor {a.status} {merke ? `m-${merke}` : ''}">
     <div class="topp">
       {@render tider()}
-      <span class="ikon"><Ikon navn={IKON[a.status]} str={18} /></span>
+      <span class="ikon"><Ikon navn={ikon} str={18} /></span>
       {#if merkeTekst}<span class="merke">{merkeTekst}</span>{/if}
     </div>
     {#if gaa}
@@ -121,11 +141,16 @@
       </div>
     {/if}
     {#if storGrunn}<div class="avvik">{storGrunn}</div>{/if}
-    <div class="detaljer">
-      {detaljer}
-      {#if kort}· <button class="kort-tog" onclick={() => (visKort = !visKort)} aria-expanded={visKort}>{kort}</button>{/if}
-      {#if a.belegg && !a.innstilt}· <Belegg belegg={a.belegg} />{/if}
-    </div>
+    {#if a.buss_for_tog}
+      <!-- Delene av reisen sier hvor du bytter, så reisenavnet trengs ikke -->
+      <div class="deler">{@render reisedeler()}</div>
+    {:else}
+      <div class="detaljer">
+        {detaljer}
+        {#if kort}· <button class="kort-tog" onclick={() => (visKort = !visKort)} aria-expanded={visKort}>{kort}</button>{/if}
+        {#if a.belegg && !a.innstilt}· <Belegg belegg={a.belegg} />{/if}
+      </div>
+    {/if}
     {#if visKort && kortForklaring}<p class="forklaring">{kortForklaring}</p>{/if}
   </li>
 {/if}
@@ -170,6 +195,24 @@
   }
   .mer p {
     margin: 0 0 2px;
+  }
+  .del {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 0 0 2px;
+    color: var(--dempet);
+    font-size: 14px;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+  }
+  .del-ikon {
+    display: inline-flex;
+    flex: none;
+    padding-top: 2px;
+  }
+  .deler {
+    margin-top: 4px;
   }
   .mer .reise {
     font-size: 15px;
@@ -393,8 +436,9 @@
     .kompakt .status {
       gap: 4px;
     }
-    .kompakt .grunn:not(.fast) {
-      display: none;
+    .kompakt .grunn:not(.fast),
+    .bytter {
+      display: none; /* antall bytter står når du åpner raden */
     }
   }
   .kompakt .kort-tog,

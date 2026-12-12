@@ -240,6 +240,7 @@ Gangtiden setter du under **Innstillinger → Strekninger**, både i vanlig temp
 ```
 
 - Hver avgang i `avganger` har `knirkefri: true/false` og `belegg`.
+- Går det buss for tog, er `buss_for_tog: true` og `bytter` er stedene du bytter, for eksempel `["Drammen"]` for buss Sande → Drammen og R13 videre. Det samme gjelder hver avgang i `avganger`. `avvik` er da `"Buss for tog"`.
 - `transportmiddel` er `tog`, `bane`, `trikk`, `buss` eller `båt`, og `intervall_min` er typisk tid mellom avgangene.
 
 ### Varsel når det er tid for å gå

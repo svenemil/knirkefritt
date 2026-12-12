@@ -101,7 +101,12 @@ def til_melding(s: dict) -> Melding | None:
 
 
 def _minutter(fra: datetime, til: datetime) -> int:
-    return round((til - fra).total_seconds() / 60)
+    """Minutter mellom to klokkeslett slik de vises, uten sekunder.
+
+    Eksempel: 12:38:00 → 12:39:40 er 1 minutt («12:38 +1 min → 12:39»), ikke 2.
+    """
+    hel = lambda t: t.replace(second=0, microsecond=0)  # noqa: E731
+    return round((hel(til) - hel(fra)).total_seconds() / 60)
 
 
 def til_avgang(leg: dict, terskel_min: int, mine_avganger: list[str],

@@ -31,6 +31,8 @@
       ? ['Innstilt', a.meldinger[0]?.tittel].filter(Boolean).join(' · ')
       : a.grunner.filter((g) => !/^\+\d+ min$/.test(g)).join(' · '), // «+6 min» står ved den overstrøkne tiden
   );
+  // «+6 min» synes allerede på den overstrøkne tiden
+  const merAvvik = $derived(a.grunner.filter((g) => !/^\+\d+ min$/.test(g)).join(' · '));
   const BELEGG = { mye_plass: 'mye plass', faa_seter: 'få seter', staaplass: 'ståplass', fullt: 'fullt' };
   const beleggNavn = $derived(!a.innstilt && BELEGG[a.belegg]);
   const andreMeldinger = $derived(a.meldinger.filter((m) => !erKortTogMelding(m) && !a.grunner.includes(m.tittel)));
@@ -42,18 +44,35 @@
   }
 </script>
 
+{#snippet mer(forste)}
+  <!-- Utvidet rad: «Gå 12:41 · om 3 min», så «Spor 2 · … · avgang om 9 min · mye plass», så avvik -->
+  <div class="mer">
+    {#if gaa && gaa.type !== 'paa_vei'}<p class="gaa {gaa.type}">{gaaTekst(gaa)}</p>{/if}
+    <p>{[forste, !a.innstilt && `avgang ${omTekst(a.forventet_avgang)}`, beleggNavn].filter(Boolean).join(' · ')}</p>
+    {#if merAvvik}<p class="avvik">{merAvvik}</p>{/if}
+    {#each andreMeldinger as m (m.tittel)}<p class="avvik">{m.tittel}{#if m.tekst}<span class="tekst">{m.tekst}</span>{/if}</p>{/each}
+    {#if kort && kortForklaring}<p class="forklaring">{kortForklaring}</p>{/if}
+  </div>
+{/snippet}
 {#if ofte}
-  <li class="avgang ofte {a.status} {merke ? `m-${merke}` : ''}">
-    <span class="tid planlagt" class:strek={a.innstilt}>{klokke(a.planlagt_avgang)}</span>
-    <span class="linje">{linje}{#if kort}<button class="kort-tog etter" onclick={() => (visKort = !visKort)}>· kort tog</button>{/if}</span>
-    <span class="status">
-      <span class="ikon"><Ikon navn={IKON[a.status]} str={16} /></span>
-      {#if a.status !== 'knirkefritt'}<span class="grunn">{a.innstilt ? 'Innstilt' : tekst}</span>{/if}
-    </span>
-    {#if gaa}
-      <span class="gaa-liten {gaa.type}">{gaa.type === 'rolig' ? `gå ${gaa.tid}` : gaa.type === 'paa_vei' ? `om ${gaa.om} min` : 'skynd deg'}</span>
+  <li class="avgang ofte {a.status} {merke ? `m-${merke}` : ''}" class:apen>
+    <button class="rad ofte-rad" onclick={() => (apen = !apen)} aria-expanded={apen}>
+      <span class="tid">
+        {#if forsinket}<span class="strek">{klokke(a.planlagt_avgang)}</span>{/if}
+        <span class:strek={a.innstilt} class:sen={forsinket}>{klokke(forsinket ? a.forventet_avgang : a.planlagt_avgang)}</span>
+      </span>
+      <span class="linje">{linje}{#if kort}<span class="kort-tog etter">· kort tog</span>{/if}</span>
+      <span class="status">
+        <span class="ikon"><Ikon navn={IKON[a.status]} str={16} /></span>
+        {#if kompaktGrunn}<span class="grunn">{kompaktGrunn}</span>{/if}
+      </span>
+      {#if gaa}
+        <span class="gaa-liten {gaa.type}">{gaa.type === 'rolig' ? `gå ${gaa.tid}` : gaa.type === 'paa_vei' ? (gaa.om > 0 ? `om ${gaa.om} min` : 'nå') : 'skynd deg'}</span>
+      {/if}
+    </button>
+    {#if apen}
+      {@render mer([a.spor && `Spor ${a.spor}`, !a.innstilt && `fremme ${klokke(a.forventet_ankomst)}`].filter(Boolean).join(' · '))}
     {/if}
-    {#if visKort && kortForklaring}<p class="forklaring">{kortForklaring}</p>{/if}
   </li>
 {:else}
 {#snippet tider()}
@@ -78,18 +97,12 @@
         {#if kort}<span class="kort-tog">kort tog</span>{/if}
         {#if a.belegg}<span class="belegg-liten"><Belegg belegg={a.belegg} /></span>{/if}
         {#if gaa}
-          <span class="gaa-liten {gaa.type}">{gaa.type === 'rolig' ? `gå ${gaa.tid}` : gaa.type === 'paa_vei' ? `går om ${gaa.om} min` : 'skynd deg'}</span>
+          <span class="gaa-liten {gaa.type}">{gaa.type === 'rolig' ? `gå ${gaa.tid}` : gaa.type === 'paa_vei' ? (gaa.om > 0 ? `går om ${gaa.om} min` : 'går nå') : 'skynd deg'}</span>
         {/if}
       </span>
     </button>
     {#if apen}
-      <div class="mer">
-        {#if gaa && gaa.type !== 'paa_vei'}<p class="gaa {gaa.type}">{gaaTekst(gaa)}</p>{/if}
-        <p>{[detaljer, !a.innstilt && `avgang ${omTekst(a.forventet_avgang)}`, beleggNavn].filter(Boolean).join(' · ')}</p>
-        {#if a.grunner.length}<p class="avvik">{a.grunner.join(' · ')}</p>{/if}
-        {#each andreMeldinger as m (m.tittel)}<p class="avvik">{m.tittel}{#if m.tekst}<span class="tekst">{m.tekst}</span>{/if}</p>{/each}
-        {#if kort && kortForklaring}<p class="forklaring">{kortForklaring}</p>{/if}
-      </div>
+      {@render mer(detaljer)}
     {/if}
   </li>
 {:else}
@@ -299,28 +312,48 @@
     color: var(--warn);
   }
   .ofte {
-    display: flex;
-    align-items: center;
+    display: block;
+    padding: 0;
+  }
+  .ofte-rad {
     gap: 12px;
-    padding: 10px 0;
   }
   .ofte .tid {
+    flex: none;
     min-width: 48px;
     font-size: 17px;
     font-weight: 600;
   }
+  .ofte .tid .strek {
+    font-size: 14px;
+  }
+  .ofte .tid .sen {
+    color: var(--warn);
+  }
   /* Linje og «kort tog» får plassen først; en lang avviksgrunn kuttes */
   .ofte .linje {
-    flex: none;
-    max-width: 50%;
+    flex: 0 1 auto;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .ofte .status {
-    flex: 1;
-    min-width: 0;
+    flex: 1 1 auto;
+    min-width: 16px; /* ikonet står alltid */
+    overflow: hidden;
     font-size: 14px;
+  }
+  @media (max-width: 359px) {
+    .ofte-rad {
+      gap: 8px;
+    }
+    .ofte .grunn {
+      display: none; /* ⚠ og gul tid sier at noe er galt; årsaken står når du åpner raden */
+    }
+  }
+  .ofte .grunn {
+    min-width: 0;
   }
   .grunn {
     min-width: 2.5em;
@@ -366,10 +399,6 @@
     min-width: 64px;
     text-align: right;
   }
-  .ofte.m-knirkefritt {
-    padding-top: 10px;
-    padding-bottom: 10px;
-  }
   .ofte.m-knirkefritt .gaa-liten {
     color: var(--ok);
     font-weight: 600;
@@ -395,6 +424,11 @@
     color: var(--dempet);
     font-size: 14px;
     font-weight: 400;
+  }
+  /* Går straks og du er på vei: blå, som kanten til venstre */
+  .gaa-liten.paa_vei {
+    color: var(--aksent);
+    font-weight: 550;
   }
   .merke {
     margin-left: auto;
@@ -429,9 +463,6 @@
     color: var(--dempet);
     font-size: 14px;
     line-height: 1.4;
-  }
-  .ofte {
-    flex-wrap: wrap;
   }
   .kort-tog.etter {
     margin-left: 0.3em;

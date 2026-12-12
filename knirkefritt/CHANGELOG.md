@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.5.5
+
+- **Avgangene sorteres etter når de faktisk går:** Listen sorteres etter forventet avgang, som en avgangstavle. Før ble den sortert etter planlagt tid, så 4 Vestli (planlagt 13:10, nå 13:14) sto foran 2 Østerås (13:13) og ble anbefalt, selv om Østerås gikk først og var fremme samtidig. Nå anbefales Østerås.
+
 ## 0.5.4
 
 - **Reisen først når du åpner en avgang i den enkle visningen:** Første linje er «13:00 → 13:05», altså når den går og når du er fremme. Linjen har samme dempede farge som resten av teksten. «fremme 13:05» er tatt bort fra linjen med spor, siden tiden står over.

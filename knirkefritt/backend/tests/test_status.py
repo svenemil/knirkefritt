@@ -306,3 +306,13 @@ def test_forsinkelsen_stemmer_med_klokkeslettene_som_vises():
     assert _minutter(t("12:38:00"), t("12:39:40")) == 1
     assert _minutter(t("12:38:00"), t("12:38:50")) == 0
     assert _minutter(t("12:38:30"), t("12:40:10")) == 2
+
+
+def test_forsinket_avgang_sorteres_etter_ny_tid_og_anbefales_ikke_foran_en_som_gar_for():
+    """4 Vestli planlagt 13:10, nå 13:14 · 2 Østerås 13:13. Begge fremme 23:00: ta Østerås 13:13."""
+    vestli = til_avgang(leg("13:10", "13:14"), 3, [])
+    oster = til_avgang(leg("13:13"), 3, [])
+    naa = datetime.fromisoformat("2026-12-08T13:00:00+01:00")
+    hoved, senere = del_opp([vestli, oster], naa)
+    assert [a.tid for a in hoved + senere] == ["13:13", "13:10"]
+    assert lag_dom([vestli, oster], naa).anbefalt == "13:13"

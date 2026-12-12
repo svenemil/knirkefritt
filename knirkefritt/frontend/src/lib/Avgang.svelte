@@ -84,8 +84,8 @@
     </button>
     {#if apen}
       <div class="mer">
-        <p>{[detaljer, !a.innstilt && `avgang ${omTekst(a.forventet_avgang)}`, beleggNavn].filter(Boolean).join(' · ')}</p>
         {#if gaa && gaa.type !== 'paa_vei'}<p class="gaa {gaa.type}">{gaaTekst(gaa)}</p>{/if}
+        <p>{[detaljer, !a.innstilt && `avgang ${omTekst(a.forventet_avgang)}`, beleggNavn].filter(Boolean).join(' · ')}</p>
         {#if a.grunner.length}<p class="avvik">{a.grunner.join(' · ')}</p>{/if}
         {#each andreMeldinger as m (m.tittel)}<p class="avvik">{m.tittel}{#if m.tekst}<span class="tekst">{m.tekst}</span>{/if}</p>{/each}
         {#if kort && kortForklaring}<p class="forklaring">{kortForklaring}</p>{/if}
@@ -147,7 +147,7 @@
     flex: 1;
   }
   .mer {
-    padding: 0 0 10px 132px;
+    padding: 0 0 10px; /* venstrejustert under tiden, som i de store kortene */
     color: var(--dempet);
     font-size: 14px;
     line-height: 1.4;
@@ -157,7 +157,7 @@
   }
   .mer .gaa {
     margin: 0 0 2px;
-    font-size: 14px;
+    font-size: 15px;
   }
   .avvik {
     color: var(--warn);
@@ -348,9 +348,6 @@
     /* Smal skjerm: ⚠ og gul tid sier at noe er galt, årsaken får ikke plass (men «Innstilt» gjør) */
     .rad {
       gap: 10px;
-    }
-    .mer {
-      padding-left: 126px;
     }
     .kompakt .status {
       gap: 4px;

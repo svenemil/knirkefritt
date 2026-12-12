@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.5.2
+
+- **Åpnede rader under Senere ligner de store kortene:** Informasjonen står venstrejustert under tiden, med «Gå 14:24 · om 50 min» først og «Spor 2 · RE11 · avgang om 2 t 7 min · mye plass» under. Teksten får hele bredden, så den sjelden brytes over to linjer.
+
 ## 0.5.1
 
 - **Varslene sier hvilken avgang de gjelder:** Når du åpner et varsel i «Siste 24 timer», begynner hver versjon med linje og avgangstid fra stasjonen din: «R13 10:08: Toget kjørte 19 minutter forsinket fra Oslo S.» Gjelder varselet mange avganger, vises de tre første og «+2».

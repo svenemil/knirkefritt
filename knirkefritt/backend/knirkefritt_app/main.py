@@ -79,22 +79,29 @@ async def _samle_varsler(app: FastAPI) -> None:
 
 
 async def hent_varsler(entur: EnturKlient) -> None:
-    """Én runde: finn linjene på strekningene, hent varslene deres og oppdater historikken."""
+    """Én runde: finn linjene og stasjonene på strekningene, hent varslene og oppdater historikken."""
     innst, tid = les_innstillinger(), naa()
     lager = historikk.les()
     kjente = lager.setdefault("linjer", {})
+    stopp = lager.setdefault("stopp", {})
     for s in innst.strekninger:
         try:
             legs = await entur.direkte_reiser(s.fra, s.til, antall=20, modus=s.transport)
         except EnturFeil:
             continue
         ids = {leg["line"]["id"] for leg in legs if (leg.get("line") or {}).get("id")}
-        if ids:  # går det buss for tog, beholder vi linjene fra før
+        if ids:  # går det buss for tog, beholder vi linjene og stasjonene fra før
             kjente[s.id] = sorted(ids)
+            stopp[s.id] = sorted({i for leg in legs for q in leg.get("intermediateQuays") or []
+                                  for i in historikk.ider(q.get("stopPlace"))})
     kjente = lager["linjer"] = {sid: l for sid, l in kjente.items() if innst.strekning(sid)}
+    lager["stopp"] = {sid: l for sid, l in stopp.items() if sid in kjente}
+    omraader = [historikk.Omraade(id=s.id, fra=s.fra, til=s.til, linjer=set(kjente[s.id]),
+                                  stopp={s.fra, s.til, *lager["stopp"].get(s.id, [])})
+                for s in innst.strekninger if s.id in kjente]
     alle = {linje for l in kjente.values() for linje in l}
     situasjoner = await entur.varsler(kodeomraader(alle))
-    historikk.lagre(historikk.oppdater(lager, situasjoner, tid, alle))
+    historikk.lagre(historikk.oppdater(lager, situasjoner, tid, omraader))
 
 
 app = FastAPI(title="Knirkefritt", version=__version__, lifespan=levetid)
@@ -224,7 +231,7 @@ async def _hent_naa(request: Request, strekning_id: str | None) -> NaaSvar:
 def _historikk(s: Strekning, avganger: list[Avgang], tid: datetime) -> list[Hendelse]:
     lager = historikk.les()
     linjer = {a.linje_id for a in avganger if a.linje_id} | set(lager.get("linjer", {}).get(s.id, []))
-    return historikk.for_linjer(lager, linjer, tid)
+    return historikk.for_strekning(lager, s.id, linjer, tid)
 
 
 # ---------- API ----------

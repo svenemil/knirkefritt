@@ -1,13 +1,14 @@
 <script>
   import Ikon from './Ikon.svelte';
   import Belegg from './Belegg.svelte';
-  import { klokke, gaaStatus, gaaTekst, trangTittel, erKortTogMelding } from './api.js';
+  import { klokke, gaaStatus, gaaTekst, trangTittel, erKortTogMelding, minutterTil } from './api.js';
 
   let { a, kompakt = false, ofte = false, transport = 'rail', gangtid = 0, naa = new Date(), merke = null } = $props();
 
   const MERKE = { knirkefritt: 'Knirkefritt', halvknirk: 'Halvknirk', skynd: 'Skynd deg' };
   const merkeTekst = $derived(merke === 'staaplass' ? trangTittel(a) : MERKE[merke]);
   let visKort = $state(false);
+  let apen = $state(false); // kompakt rad som er trykket opp
   const kortForklaring = $derived(a.meldinger.find(erKortTogMelding)?.tekst);
   const kort = $derived(a.kort_tog && !a.innstilt ? (a.vogner ? `${a.vogner} vogner` : 'kort tog') : null);
 
@@ -22,11 +23,23 @@
   // Forsinkelsen synes allerede på den gule avgangstiden, så bare ekte årsaker (f.eks. «Signalfeil») får plass.
   const kompaktGrunn = $derived(a.innstilt ? 'Innstilt' : a.grunner.filter((g) => !/^\+\d+ min/.test(g)).join(' · '));
   const gaa = $derived(gangtid && !a.innstilt ? gaaStatus(a, naa) : null);
-  const detaljer = $derived(
-    [a.spor && `Spor ${a.spor}`, linje, !a.innstilt && `fremme ${klokke(a.forventet_ankomst)}`]
-      .filter(Boolean)
-      .join(' · '),
+  // «Spor 2 · R13». Ankomsttiden står ved avgangstiden.
+  const detaljer = $derived([a.spor && `Spor ${a.spor}`, linje].filter(Boolean).join(' · '));
+  // Stort kort: hva som er galt, under gå-teksten. Ingenting når toget går som det skal.
+  const storGrunn = $derived(
+    a.innstilt
+      ? ['Innstilt', a.meldinger[0]?.tittel].filter(Boolean).join(' · ')
+      : a.grunner.filter((g) => !/^\+\d+ min$/.test(g)).join(' · '), // «+6 min» står ved den overstrøkne tiden
   );
+  const BELEGG = { mye_plass: 'mye plass', faa_seter: 'få seter', staaplass: 'ståplass', fullt: 'fullt' };
+  const beleggNavn = $derived(!a.innstilt && BELEGG[a.belegg]);
+  const andreMeldinger = $derived(a.meldinger.filter((m) => !erKortTogMelding(m) && !a.grunner.includes(m.tittel)));
+  /** «om 36 min», «om 1 t 12 min», «nå» */
+  function omTekst(iso) {
+    const m = Math.max(0, minutterTil(iso, naa));
+    if (m === 0) return 'nå';
+    return m < 60 ? `om ${m} min` : `om ${Math.floor(m / 60)} t${m % 60 ? ` ${m % 60} min` : ''}`;
+  }
 </script>
 
 {#if ofte}
@@ -43,50 +56,63 @@
     {#if visKort && kortForklaring}<p class="forklaring">{kortForklaring}</p>{/if}
   </li>
 {:else}
-<li class="avgang {a.status} {merke ? `m-${merke}` : ''}" class:kompakt>
+{#snippet tider()}
   <div class="tid">
-    {#if kompakt}
-      <!-- Kompakt: «13:14 → 13:47», med planlagt tid overstrøket over når den er forsinket -->
-      {#if forsinket}<span class="planlagt strek">{klokke(a.planlagt_avgang)}</span>{/if}
-      <span class="tidsrad">
-        <span class={forsinket ? 'forventet' : 'planlagt'} class:strek={a.innstilt}>{klokke(forsinket ? a.forventet_avgang : a.planlagt_avgang)}</span>
-        {#if !a.innstilt}<span class="ankomst" class:sen={forsinket}>{'→\u00a0'}{klokke(a.forventet_ankomst)}</span>{/if}
-      </span>
-    {:else}
-      <span class="planlagt" class:strek={a.innstilt || forsinket}>{klokke(a.planlagt_avgang)}</span>
-      {#if forsinket}<span class="forventet">{klokke(a.forventet_avgang)}</span>{/if}
+    <!-- «13:14 → 13:47», med planlagt tid overstrøket over når toget er forsinket -->
+    {#if forsinket}
+      <span class="forsinkelse"><span class="planlagt strek">{klokke(a.planlagt_avgang)}</span>{#if !kompakt}<span class="pluss">+{a.forsinkelse_min} min</span>{/if}</span>
     {/if}
+    <span class="tidsrad">
+      <span class={forsinket ? 'forventet' : 'planlagt'} class:strek={a.innstilt}>{klokke(forsinket ? a.forventet_avgang : a.planlagt_avgang)}</span>
+      {#if !a.innstilt}<span class="ankomst" class:sen={forsinket}>{'→\u00a0'}{klokke(a.forventet_ankomst)}</span>{/if}
+    </span>
   </div>
-  <div class="info">
-    <div class="status">
-      <span class="ikon"><Ikon navn={IKON[a.status]} str={kompakt ? 16 : 18} /></span>
-      {#if kompakt}
+{/snippet}
+{#if kompakt}
+  <li class="avgang kompakt {a.status}" class:apen>
+    <button class="rad" onclick={() => (apen = !apen)} aria-expanded={apen}>
+      {@render tider()}
+      <span class="status">
+        <span class="ikon"><Ikon navn={IKON[a.status]} str={16} /></span>
         {#if kompaktGrunn}<span class="grunn" class:fast={a.innstilt}>{kompaktGrunn}</span>{/if}
-      {:else}
-        <span>{tekst}</span>
-      {/if}
+        {#if kort}<span class="kort-tog">kort tog</span>{/if}
+        {#if a.belegg}<span class="belegg-liten"><Belegg belegg={a.belegg} /></span>{/if}
+        {#if gaa}
+          <span class="gaa-liten {gaa.type}">{gaa.type === 'rolig' ? `gå ${gaa.tid}` : gaa.type === 'paa_vei' ? `går om ${gaa.om} min` : 'skynd deg'}</span>
+        {/if}
+      </span>
+    </button>
+    {#if apen}
+      <div class="mer">
+        <p>{[detaljer, !a.innstilt && `avgang ${omTekst(a.forventet_avgang)}`, beleggNavn].filter(Boolean).join(' · ')}</p>
+        {#if gaa && gaa.type !== 'paa_vei'}<p class="gaa {gaa.type}">{gaaTekst(gaa)}</p>{/if}
+        {#if a.grunner.length}<p class="avvik">{a.grunner.join(' · ')}</p>{/if}
+        {#each andreMeldinger as m (m.tittel)}<p class="avvik">{m.tittel}{#if m.tekst}<span class="tekst">{m.tekst}</span>{/if}</p>{/each}
+        {#if kort && kortForklaring}<p class="forklaring">{kortForklaring}</p>{/if}
+      </div>
+    {/if}
+  </li>
+{:else}
+  <li class="avgang stor {a.status} {merke ? `m-${merke}` : ''}">
+    <div class="topp">
+      {@render tider()}
+      <span class="ikon"><Ikon navn={IKON[a.status]} str={18} /></span>
       {#if merkeTekst}<span class="merke">{merkeTekst}</span>{/if}
-      {#if kompakt && kort}<button class="kort-tog" onclick={() => (visKort = !visKort)} aria-expanded={visKort}>kort tog</button>{/if}
-      {#if kompakt && a.belegg}<span class="belegg-liten"><Belegg belegg={a.belegg} /></span>{/if}
-      {#if kompakt && gaa}
-        <span class="gaa-liten {gaa.type}">{gaa.type === 'rolig' ? `gå ${gaa.tid}` : gaa.type === 'paa_vei' ? `går om ${gaa.om} min` : 'skynd deg'}</span>
-      {/if}
     </div>
-    {#if !kompakt && gaa}
+    {#if gaa}
       <div class="gaa {gaa.type}" class:snart={(gaa.type === 'rolig' && gaa.om <= 5) || gaa.type === 'paa_vei'}>
         {merke === 'skynd' && gaa.type === 'skynd' ? `Gå ${gaa.tid} · om ${gaa.om} min` : gaaTekst(gaa)}
       </div>
     {/if}
-    {#if !kompakt}
-      <div class="detaljer">
-        {a.innstilt && a.meldinger[0] ? `${detaljer} · ${a.meldinger[0].tittel}` : detaljer}
-        {#if kort}· <button class="kort-tog" onclick={() => (visKort = !visKort)} aria-expanded={visKort}>{kort}</button>{/if}
-        {#if a.belegg && !a.innstilt}· <Belegg belegg={a.belegg} />{/if}
-      </div>
-    {/if}
-    {#if visKort && kortForklaring && !ofte}<p class="forklaring">{kortForklaring}</p>{/if}
-  </div>
-</li>
+    {#if storGrunn}<div class="avvik">{storGrunn}</div>{/if}
+    <div class="detaljer">
+      {detaljer}
+      {#if kort}· <button class="kort-tog" onclick={() => (visKort = !visKort)} aria-expanded={visKort}>{kort}</button>{/if}
+      {#if a.belegg && !a.innstilt}· <Belegg belegg={a.belegg} />{/if}
+    </div>
+    {#if visKort && kortForklaring}<p class="forklaring">{kortForklaring}</p>{/if}
+  </li>
+{/if}
 {/if}
 
 <style>
@@ -101,11 +127,93 @@
     border-bottom: 0;
   }
   .kompakt {
-    padding: 10px 0;
-    align-items: center;
+    display: block;
+    padding: 0;
   }
-  .kompakt:has(.forklaring) {
-    align-items: flex-start;
+  .rad {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    width: 100%;
+    padding: 10px 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .rad .status {
+    flex: 1;
+  }
+  .mer {
+    padding: 0 0 10px 132px;
+    color: var(--dempet);
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .mer p {
+    margin: 0 0 2px;
+  }
+  .mer .gaa {
+    margin: 0 0 2px;
+    font-size: 14px;
+  }
+  .avvik {
+    color: var(--warn);
+  }
+  .mer .tekst {
+    display: block;
+    color: var(--dempet);
+  }
+  .stor {
+    display: block;
+  }
+  .topp {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+  }
+  .forsinkelse {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .pluss {
+    color: var(--warn);
+    font-size: 15px;
+    font-weight: 550;
+  }
+  .stor .tid {
+    flex: none;
+    min-width: 0;
+  }
+  .tidsrad {
+    flex-wrap: nowrap;
+  }
+  .stor .ankomst {
+    font-size: 17px;
+  }
+  .stor .ikon {
+    padding-bottom: 4px;
+  }
+  .stor .merke {
+    flex: none;
+    align-self: center;
+  }
+  @media (max-width: 359px) {
+    /* Smal skjerm: merket sier det samme som ikonet */
+    .stor .ikon:has(+ .merke) {
+      display: none;
+    }
+    .stor .ankomst {
+      font-size: 15px;
+    }
+  }
+  .stor .avvik {
+    margin-top: 2px;
+    font-size: 15px;
+    font-weight: 550;
   }
 
   .tid {
@@ -238,8 +346,11 @@
   }
   @media (max-width: 359px) {
     /* Smal skjerm: ⚠ og gul tid sier at noe er galt, årsaken får ikke plass (men «Innstilt» gjør) */
-    .kompakt {
+    .rad {
       gap: 10px;
+    }
+    .mer {
+      padding-left: 126px;
     }
     .kompakt .status {
       gap: 4px;
@@ -336,7 +447,7 @@
   .m-skynd,
   .m-staaplass,
   .m-paa_vei,
-  .avgang.innstilt:not(.kompakt) {
+  .avgang.stor.innstilt {
     margin: 0 -16px;
     padding-right: 16px;
     padding-left: 12px;
@@ -383,7 +494,7 @@
   .m-paa_vei {
     border-left-color: var(--aksent);
   }
-  .avgang.innstilt:not(.kompakt) {
+  .avgang.stor.innstilt {
     opacity: 0.6;
   }
 </style>

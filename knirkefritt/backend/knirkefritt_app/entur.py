@@ -40,6 +40,7 @@ query Reiser($fra: String!, $til: String!, $antall: Int!, $tid: DateTime, $vindu
         transportSubmode
         line { id publicCode }
         serviceJourney { id }
+        intermediateQuays { stopPlace { id parent { id } } }
         fromEstimatedCall {
           aimedDepartureTime expectedDepartureTime realtime cancellation occupancyStatus
           quay { publicCode }
@@ -67,11 +68,16 @@ query Varsler($kodeomraader: [String!]) {
     description { value language }
     affects {
       ... on AffectedLine { line { id } }
-      ... on AffectedServiceJourney { serviceJourney { line { id } } }
-      ... on AffectedStopPlaceOnLine { line { id } }
-      ... on AffectedStopPlaceOnServiceJourney { serviceJourney { line { id } } }
+      ... on AffectedServiceJourney { serviceJourney { ...Tur } }
+      ... on AffectedStopPlaceOnLine { line { id } stopPlace { id parent { id } } }
+      ... on AffectedStopPlaceOnServiceJourney { serviceJourney { ...Tur } stopPlace { id parent { id } } }
     }
   }
+}
+
+fragment Tur on ServiceJourney {
+  line { id publicCode }
+  passingTimes { departure { time } quay { stopPlace { id parent { id } } } }
 }
 """
 

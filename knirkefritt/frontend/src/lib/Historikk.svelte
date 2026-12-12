@@ -8,6 +8,19 @@
   const iDag = (iso) => new Date(iso).toDateString() === naa.toDateString();
   const tid = (iso) => (iDag(iso) ? klokke(iso) : `i går ${klokke(iso)}`);
   const periode = (h) => `${tid(h.fra)}–${h.til ? tid(h.til) : 'nå'}`;
+  /** ["R13 10:38", "R13 11:08", "RE11 10:47", …] → «R13 10:38, 11:08 · RE11 10:47 +2» */
+  function avganger(liste, maks = 3) {
+    const vist = liste.slice(0, maks);
+    const deler = [];
+    for (const a of vist) {
+      const [linje, tid] = a.includes(' ') ? a.split(' ') : ['', a];
+      const forrige = deler.at(-1);
+      if (forrige && forrige.linje === linje) forrige.tider.push(tid);
+      else deler.push({ linje, tider: [tid] });
+    }
+    const tekst = deler.map((d) => `${d.linje} ${d.tider.join(', ')}`.trim()).join(' · ');
+    return liste.length > maks ? `${tekst} +${liste.length - maks}` : tekst;
+  }
   const tillegg = (h) =>
     h.antall > 1 ? `${h.antall} varsler` : h.versjoner.length > 1 ? `${h.versjoner.length} versjoner` : '';
 </script>
@@ -25,7 +38,9 @@
           <details class="hendelse" class:pagar={!h.til}>
             <summary>
               <span class="periode">{periode(h)}</span>
-              <span class="tittel">{h.tittel}{#if tillegg(h)}<span class="tillegg">· {tillegg(h)}</span>{/if}</span>
+              <span class="tittel">
+                {h.tittel}{#if tillegg(h)}<span class="tillegg">· {tillegg(h)}</span>{/if}
+              </span>
             </summary>
             <ol>
               {#each h.versjoner as v, i (i)}
@@ -33,7 +48,9 @@
                   <span class="periode">{tid(v.tid)}</span>
                   <span>
                     {#if v.tittel !== h.tittel || h.antall > 1}<b>{v.tittel}</b>{/if}
-                    {#if v.tekst}<span class="tekst">{v.tekst}</span>{/if}
+                    {#if v.tekst || v.avganger?.length}
+                      <span class="tekst">{#if v.avganger?.length}<span class="hvilke">{avganger(v.avganger)}:</span>{/if}{v.tekst ?? ''}</span>
+                    {/if}
                   </span>
                 </li>
               {/each}
@@ -129,5 +146,11 @@
   }
   .tekst {
     color: var(--dempet);
+  }
+  .hvilke {
+    margin-right: 0.3em;
+    color: var(--fg);
+    font-weight: 550;
+    font-variant-numeric: tabular-nums;
   }
 </style>

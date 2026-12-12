@@ -244,7 +244,16 @@ def ikke_gaatt(avganger: list[Avgang], naa: datetime) -> list[Avgang]:
     Er du allerede på vei, vil du følge med på toget helt til det går,
     også om det blir forsinket eller innstilt mens du går.
     """
-    return [a for a in avganger if a.forventet_avgang >= _hel(naa)]
+    return sorted((a for a in avganger if a.forventet_avgang >= _hel(naa)), key=rekkefolge)
+
+
+def rekkefolge(a: Avgang) -> tuple:
+    """Sorter som en avgangstavle: etter forventet avgang, så ankomst.
+
+    Eksempel: 4 Vestli planlagt 13:10, nå 13:14, kommer etter 2 Østerås 13:13.
+    Da anbefales Østerås, som går først og er fremme like tidlig.
+    """
+    return (a.forventet_avgang, a.forventet_ankomst)
 
 
 def paa_vei(avganger: list[Avgang], naa: datetime) -> Avgang | None:
@@ -299,7 +308,7 @@ def del_opp(avganger: list[Avgang], naa: datetime, antall_senere: int = 4,
     Senere vises kompakt: minst `antall_senere`, og alle som går før `til`, men høyst `maks_senere`
     (går det ofte, blir listen ellers veldig lang).
     """
-    alle = sorted(ikke_gaatt(avganger, naa), key=lambda a: a.planlagt_avgang)
+    alle = ikke_gaatt(avganger, naa)
     rolig = knirkefri(alle, naa)
     if rolig is None:
         return alle[:6], []

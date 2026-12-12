@@ -20,10 +20,14 @@
 
   const gangtid = $derived(data?.strekning.gangtid_min ?? 0);
 
-  // Én liste sortert etter avgangstid. Fram til og med den knirkefrie vises detaljer, senere avganger kompakt.
+  // Én liste sortert etter forventet avgangstid, som på en avgangstavle (og som i backend). Fram til og med den knirkefrie vises detaljer, senere avganger kompakt.
   // Merkingen regnes ut på nytt hvert 15. sekund, så den følger klokka mellom hver oppdatering.
   const liste = $derived(
-    data ? [...data.avganger, ...data.senere].sort((x, y) => new Date(x.planlagt_avgang) - new Date(y.planlagt_avgang)) : [],
+    data ? [...data.avganger, ...data.senere].sort(
+          (x, y) =>
+            new Date(x.forventet_avgang) - new Date(y.forventet_avgang) ||
+            new Date(x.forventet_ankomst) - new Date(y.forventet_ankomst),
+        ) : [],
   );
   const merking = $derived(merkAvganger(liste, gangtid, naaTid));
   const synlige = $derived(liste.filter((a) => minutterTil(a.forventet_avgang, naaTid) >= 0));

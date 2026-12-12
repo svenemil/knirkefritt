@@ -1,5 +1,12 @@
 # Endringslogg
 
+## 0.5.1
+
+- **Varslene sier hvilken avgang de gjelder:** I «Siste 24 timer» står linje og avgangstid fra stasjonen din under tittelen, for eksempel «Forsinket · R13 10:08». Hver versjon begynner med avgangen: «R13 10:08: Toget kjørte 19 minutter forsinket fra Oslo S.» Gjelder varselet mange avganger, vises de tre første og «+2».
+- **Bare varsler som angår strekningen:** Historikken tar med et varsel når det gjelder hele linjen, en stasjon på strekningen, eller et tog som stopper på strekningen der problemet oppstår før du er fremme. «Innstilt Hauerseter–Dal» på R13 vises altså ikke lenger for Brakerøya → Oslo S, mens «Forsinket» ved Drammen gjør det. Entur bruker to id-er for mange stasjoner (Oslo S er både 59872 og 337), og begge gjelder.
+- **De store kortene har samme oppsett som listen:** Øverst står «12:38 → 13:11 ✓» med merket til høyre, så gå-teksten, så avviket i gult (for eksempel «+6 min»), og nederst spor, linje og belegg. «I rute» er borte, siden ikonet sier det samme.
+- **Trykk på en avgang under Senere for mer informasjon:** spor, linje, når toget går («avgang om 36 min»), belegg, når du må gå, hele avviksteksten og Vy sin forklaring på kort tog.
+
 ## 0.5.0
 
 - **Historikk over avvik, de siste 24 timene:** Nederst på Nå-skjermen ligger panelet «Siste 24 timer». Det er lukket som standard og viser varslene som har gjeldt linjene på strekningen, med tidsrom, for eksempel «17:09–nå · Normal hastighet: Skøyen · 2 versjoner».

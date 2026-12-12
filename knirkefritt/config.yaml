@@ -1,5 +1,5 @@
 name: Knirkefritt
-version: "0.5.3"
+version: "0.5.4"
 slug: knirkefritt
 description: Går morgenen min uten knirk? Sanntid for tog, bane, trikk, buss og båt fra Entur, rett i Home Assistant.
 url: https://github.com/svenemil/knirkefritt

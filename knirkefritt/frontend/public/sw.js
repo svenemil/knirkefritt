@@ -1,6 +1,6 @@
 // Knirkefritt service worker: appskallet lagres for rask start og offline-bruk.
 // API-kall går alltid til nettet; appen viser selv siste lagrede status ved feil.
-const CACHE = 'knirkefritt-v0.5.3';
+const CACHE = 'knirkefritt-v0.5.4';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html'])));

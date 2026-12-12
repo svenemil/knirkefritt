@@ -44,9 +44,12 @@
   }
 </script>
 
-{#snippet mer(forste)}
-  <!-- Utvidet rad: «Gå 12:41 · om 3 min», så «Spor 2 · … · avgang om 9 min · mye plass», så avvik -->
+{#snippet mer(forste, reise = false)}
+  <!-- Utvidet rad: («13:00 → 13:05»), «Gå 12:41 · om 3 min», «Spor 2 · … · avgang om 9 min · mye plass», avvik -->
   <div class="mer">
+    {#if reise && !a.innstilt}
+      <p class="reise">{klokke(a.forventet_avgang)}{'\u00a0→\u00a0'}{klokke(a.forventet_ankomst)}</p>
+    {/if}
     {#if gaa && gaa.type !== 'paa_vei'}<p class="gaa {gaa.type}">{gaaTekst(gaa)}</p>{/if}
     <p>{[forste, !a.innstilt && `avgang ${omTekst(a.forventet_avgang)}`, beleggNavn].filter(Boolean).join(' · ')}</p>
     {#if merAvvik}<p class="avvik">{merAvvik}</p>{/if}
@@ -71,7 +74,7 @@
       {/if}
     </button>
     {#if apen}
-      {@render mer([a.spor && `Spor ${a.spor}`, !a.innstilt && `fremme ${klokke(a.forventet_ankomst)}`].filter(Boolean).join(' · '))}
+      {@render mer(a.spor ? `Spor ${a.spor}` : '', true)}
     {/if}
   </li>
 {:else}
@@ -167,6 +170,11 @@
   }
   .mer p {
     margin: 0 0 2px;
+  }
+  .mer .reise {
+    font-size: 15px;
+    font-weight: 550;
+    font-variant-numeric: tabular-nums;
   }
   .mer .gaa {
     margin: 0 0 2px;

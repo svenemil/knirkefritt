@@ -21,13 +21,23 @@
   // Fremover hentes også i bakgrunnen, så fanen kan få en prikk når det finnes varsler
   let fremover = $state(null);
   let fremoverFeil = $state(null);
+  let fremoverFraCache = $state(false);
   async function oppdaterFremover() {
-    try {
-      fremover = await hentFremover();
-      fremoverFeil = null;
-    } catch (e) {
-      fremoverFeil = e.message;
-    }
+    const svar = await hentFremover();
+    if (svar.data) fremover = svar.data;
+    fremoverFeil = svar.feil;
+    fremoverFraCache = svar.fraCache;
+  }
+
+  // «Endre pendlerprofil» i Fremover: bytt fane og rull til pendlerprofilen
+  let hopp = $state(null);
+  function tilPendlerprofil() {
+    hopp = 'pendlerprofil';
+    fane = 'innst';
+  }
+  function velgFane(id) {
+    hopp = null;
+    fane = id;
   }
   $effect(() => {
     oppdaterFremover();
@@ -43,17 +53,17 @@
   {#if fane === 'naa'}
     <Naa />
   {:else if fane === 'fremover'}
-    <Fremover data={fremover} feil={fremoverFeil} oppdater={oppdaterFremover} />
+    <Fremover data={fremover} feil={fremoverFeil} fraCache={fremoverFraCache} oppdater={oppdaterFremover} {tilPendlerprofil} />
   {:else if fane === 'stat'}
     <Statistikk />
   {:else}
-    <Innstillinger />
+    <Innstillinger {hopp} />
   {/if}
 </main>
 
 <nav aria-label="Hovedmeny">
   {#each FANER as f}
-    <button class:aktiv={fane === f.id} aria-current={fane === f.id ? 'page' : undefined} onclick={() => (fane = f.id)}>
+    <button class:aktiv={fane === f.id} aria-current={fane === f.id ? 'page' : undefined} onclick={() => velgFane(f.id)}>
       <span class="ikon">
         <Ikon navn={f.ikon} str={22} />
         {#if f.id === 'fremover' && fremover?.varsel}<i class="prikk" aria-label="varsler"></i>{/if}

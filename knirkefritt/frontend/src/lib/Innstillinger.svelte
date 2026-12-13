@@ -1,10 +1,14 @@
 <script>
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import Ikon from './Ikon.svelte';
   import Gangtid from './Gangtid.svelte';
   import Transport from './Transport.svelte';
   import { grupperPar, hentInnstillinger, lagreInnstillinger, parNavn, slettStrekning } from './api.js';
   import { tema, TEMAER } from './tema.svelte.js';
+
+  /** hopp: 'pendlerprofil' når du kom fra «Endre pendlerprofil» i Fremover */
+  let { hopp = null } = $props();
+  let blink = $state(false);
 
   const DAGER = ['Man', 'Tir', 'Ons', 'Tor', 'Fre', 'Lør', 'Søn'];
 
@@ -25,6 +29,12 @@
       innst = data;
     } catch (e) {
       feil = e.message;
+    }
+    if (hopp === 'pendlerprofil' && innst) {
+      await tick();
+      document.getElementById('pendlerprofil')?.scrollIntoView({ block: 'start' });
+      blink = true;
+      setTimeout(() => (blink = false), 1200);
     }
   });
 
@@ -102,11 +112,11 @@
 </div>
 
 {#if innst}
-  <h2>Pendlerprofil</h2>
+  <h2 id="pendlerprofil">Pendlerprofil</h2>
   <p class="hjelp">Appen viser riktig strekning ut fra tid på døgnet. Utenfor tidsvinduene vises neste vindu, og i helgen strekningen du valgte sist.</p>
 
   {#each innst.pendling.vinduer as v, i}
-    <section class="kort skjema">
+    <section class="kort skjema" class:blink>
       <h3>{stor(v.navn)}</h3>
       <label>
         <span>Strekning</span>
@@ -207,6 +217,16 @@
     margin: -2px 0 8px;
     color: var(--dempet);
     font-size: 14px;
+  }
+  #pendlerprofil {
+    scroll-margin-top: calc(env(safe-area-inset-top) + 12px);
+  }
+  .blink {
+    animation: blink 1.2s ease-out;
+  }
+  @keyframes blink {
+    0%, 40% { outline: 2px solid var(--aksent); }
+    100% { outline: 2px solid transparent; }
   }
   .kort {
     margin-top: 10px;

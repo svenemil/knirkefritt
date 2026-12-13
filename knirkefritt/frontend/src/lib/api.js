@@ -40,7 +40,22 @@ export function lagretNaa() {
 }
 
 export const hentInnstillinger = () => kall('api/innstillinger');
-export const hentFremover = () => kall('api/fremover');
+const CACHE_FREMOVER = 'knirkefritt:fremover';
+
+/** Som hentNaa: ved feil brukes siste lagrede svar, merket med `fraCache`. */
+export async function hentFremover() {
+  try {
+    const data = await kall('api/fremover');
+    localStorage.setItem(CACHE_FREMOVER, JSON.stringify(data));
+    return { data, fraCache: false, feil: null };
+  } catch (e) {
+    let data = null;
+    try {
+      data = JSON.parse(localStorage.getItem(CACHE_FREMOVER));
+    } catch {}
+    return { data, fraCache: Boolean(data), feil: e.message };
+  }
+}
 
 export const lagreInnstillinger = (innst) =>
   kall('api/innstillinger', { method: 'PUT', body: JSON.stringify(innst) });

@@ -1,5 +1,10 @@
 # Endringslogg
 
+## 0.6.1
+
+- Fremover sier øverst at fanen bare viser pendlerstrekningene dine. Lenken «Endre pendlerprofil ›» åpner Innstillinger, ruller til pendlerprofilen og markerer kortene kort i blått.
+- Fremover uten nett: Får ikke appen kontakt med Home Assistant, vises siste svar med «Viser lagret fra 22:16», som på Nå-fanen.
+
 ## 0.6.0
 
 - **Ny fane: Fremover.** Viser pendlerturene som Nå-fanen ikke viser ennå: først pendlervinduene i dag som ikke har startet («I dag · resten av dagen»), så dagene fra i morgen til og med neste pendlerdag. Mandag 07:15 er det hjemturen i dag og tirsdag. En ukedagskveld er det i morgen. Lørdag kveld er det søndag, med bare varsler, og mandag, med avgangene.

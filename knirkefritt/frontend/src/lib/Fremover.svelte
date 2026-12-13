@@ -4,7 +4,7 @@
   import { klokke } from './api.js';
 
   /** data: svaret fra /api/fremover. feil: feilmelding. oppdater: hent på nytt. */
-  let { data, feil = null, oppdater } = $props();
+  let { data, feil = null, fraCache = false, oppdater, tilPendlerprofil } = $props();
 
   // Ingen gå-tider dagen før (gangtid 0)
   const naa = new Date();
@@ -21,7 +21,8 @@
 {/snippet}
 
 <h1>Fremover</h1>
-<p class="forbehold">Rutetider og prognoser. Kort tog og avvik kommer ofte først samme morgen.</p>
+<p class="forbehold"><strong>Bare pendlerstrekningene dine</strong> · <button class="lenke" onclick={tilPendlerprofil}>Endre pendlerprofil ›</button><br />
+  Rutetider og prognoser. Kort tog og avvik kommer ofte først samme morgen.</p>
 
 {#if data}
   {#each data.dager as d (d.dato)}
@@ -53,7 +54,13 @@
     {/if}
   {/each}
 
-  <p class="oppdatert">Oppdatert {klokke(data.oppdatert)}</p>
+  <p class="oppdatert">
+    {#if fraCache && feil}
+      <Ikon navn="sky" str={14} /> Viser lagret fra {klokke(data.oppdatert)} · {feil}
+    {:else}
+      Oppdatert {klokke(data.oppdatert)}
+    {/if}
+  </p>
 {:else if feil}
   <section class="kort feil">
     <Ikon navn="sky" str={28} />
@@ -73,6 +80,19 @@
     margin: 0 0 8px;
     color: var(--dempet);
     font-size: 14px;
+  }
+  .lenke {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--aksent);
+    font: inherit;
+    font-weight: 550;
+    cursor: pointer;
+  }
+  .forbehold strong {
+    color: var(--fg);
+    font-weight: 550;
   }
   h2 {
     margin: 24px 0 0;
@@ -165,6 +185,10 @@
     text-align: center;
   }
   .oppdatert {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     margin: 20px 0 0;
     color: var(--dempet);
     font-size: 14px;

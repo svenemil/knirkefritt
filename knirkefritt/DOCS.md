@@ -177,6 +177,17 @@ Kort tog finner appen fra Vy sitt varsel «Færre vogner» på avgangen. Antall 
 
 Nederst på Nå-skjermen ligger historikken over varsler fra Vy og Bane NOR de siste 24 timene, for linjene på strekningen. Panelet er lukket som standard. Trykk på en linje for å se hver versjon av teksten. Knirkefritt henter varslene hvert 5. minutt og lagrer dem selv, fordi Entur bare viser siste versjon.
 
+### Fremover
+
+Fanen **Fremover** viser pendlerturene fra i morgen til og med neste pendlerdag. En vanlig ukedagskveld er det bare i morgen. Lørdag kveld er det søndag og mandag: Dager uten pendling viser bare varsler, for eksempel «Buss for tog Drammen–Stokke», mens pendlerdagen viser avgangene i hvert pendlervindu.
+
+- Radene er som under **Senere**, med kort tog, innstilte avganger og avvik, men uten gå-tider.
+- Varsler som planlagt arbeid står over avgangene. Trykk for å lese teksten.
+- Fanen får en **oransje prikk** når det finnes varsler, innstilte avganger, avvik, buss for tog, ståplass eller kort tog uten mye plass. Halvknirk (kort tog med mye plass) gir ikke prikk alene.
+- Bare pendlerstrekningene er med.
+
+Dette er en prognose. Rutetider, planlagt arbeid, buss for tog, kort tog og beleggsprognose ligger ofte i Entur kvelden før, men akutte avvik kommer først samme morgen.
+
 ### Belegg
 
 Tre små personer viser hvor fullt toget er der du går på. Dataene er Vy sin prognose, via Entur.
@@ -242,6 +253,37 @@ Gangtiden setter du under **Innstillinger → Strekninger**, både i vanlig temp
 - Hver avgang i `avganger` har `knirkefri: true/false` og `belegg`.
 - Går det buss for tog, er `buss_for_tog: true` og `bytter` er stedene du bytter, for eksempel `["Drammen"]` for buss Sande → Drammen og R13 videre. Det samme gjelder hver avgang i `avganger`. `avvik` er da `"Buss for tog"`.
 - `transportmiddel` er `tog`, `bane`, `trikk`, `buss` eller `båt`, og `intervall_min` er typisk tid mellom avgangene.
+
+### Varsel kvelden før
+
+`/api/ha` har `fremover` med varslene for dagene i fanen Fremover:
+
+```json
+"fremover": {
+  "varsel": true,
+  "dager": ["Mandag 14. des."],
+  "varsler": ["Mandag 14. des. · Brakerøya → Oslo S: Planlagt arbeid Drammen–Stokke",
+              "Mandag 14. des. · Brakerøya → Oslo S: 07:08 innstilt"]
+}
+```
+
+Legg `fremover` til i `json_attributes` på `sensor.knirkefritt_status`, og bruk for eksempel:
+
+```yaml
+automation:
+  - alias: "Knirk i morgen"
+    trigger:
+      - platform: time
+        at: "21:00:00"
+    condition:
+      - condition: template
+        value_template: "{{ state_attr('sensor.knirkefritt_status', 'fremover').varsel }}"
+    action:
+      - service: notify.mobile_app_telefon
+        data:
+          title: "Knirk fremover"
+          message: "{{ state_attr('sensor.knirkefritt_status', 'fremover').varsler | join('\n') }}"
+```
 
 ### Varsel når det er tid for å gå
 

@@ -28,7 +28,7 @@ from . import __version__
 from .entur import EnturFeil, EnturKlient, kodeomraader
 from statistics import median
 
-from . import historikk
+from . import fremover, historikk
 from .historikk import Hendelse
 from .forhandsvis import oppsummer_per_modus
 from .innstillinger import (
@@ -458,6 +458,38 @@ def _periode(h: Hendelse) -> str:
     return f"{h.fra.astimezone(TZ):%H:%M}–{til} {h.tittel}"
 
 
+FREMOVER_CACHE = 300  # sekunder; rutetider og prognoser for i morgen endrer seg sjelden
+
+
+async def _hent_fremover(request: Request) -> fremover.FremoverSvar:
+    tid = naa()
+    lagret = getattr(request.app.state, "fremover", None)
+    if lagret and (tid - lagret.oppdatert).total_seconds() < FREMOVER_CACHE:
+        return lagret
+    try:
+        svar = await fremover.beregn(request.app.state.entur, les_innstillinger(), tid)
+    except EnturFeil as e:
+        log.warning("%s", e)
+        raise HTTPException(502, str(e)) from e
+    request.app.state.fremover = svar
+    return svar
+
+
+@app.get("/api/fremover", response_model=fremover.FremoverSvar)
+async def api_fremover(request: Request):
+    """Pendlerturene fra i morgen til og med neste pendlerdag (fanen Fremover)."""
+    return await _hent_fremover(request)
+
+
+async def _ha_fremover(request: Request) -> dict | None:
+    """Varsler for neste pendlerdag, til et varsel kvelden før. None når Entur ikke svarer."""
+    try:
+        f = await _hent_fremover(request)
+    except HTTPException:
+        return None
+    return {"varsel": f.varsel, "dager": [d.navn for d in f.dager], "varsler": fremover.oppsummer(f)}
+
+
 @app.get("/api/ha")
 async def api_ha(request: Request):
     """Flat struktur som er lett å bruke i `rest:`-sensorer i Home Assistant."""
@@ -509,6 +541,7 @@ async def api_ha(request: Request):
         "vogner": anbefalt.vogner if anbefalt else None,
         "buss_for_tog": anbefalt.buss_for_tog if anbefalt else False,
         "bytter": [d.til for d in anbefalt.deler[:-1]] if anbefalt else [],
+        "fremover": await _ha_fremover(request),
         "paa_vei": {
             "tid": underveis.tid,
             "forventet": underveis.forventet_avgang.strftime("%H:%M"),

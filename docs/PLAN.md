@@ -172,7 +172,7 @@ automation:
           message: "Ta {{ states('sensor.knirkefritt_anbefalt_avgang') }}."
 ```
 
-En ferdig **blueprint** følger med i v0.7.
+En ferdig **blueprint** følger med i v0.8.
 
 ## Veikart
 
@@ -183,8 +183,9 @@ En ferdig **blueprint** følger med i v0.7.
 | **v0.3** ✅ | Knirkefri avgang: tidligste tog du rekker uten å løpe | Én sortert liste med farger og en kort statuslinje | `status` gjelder morgenen din, `skynd_alternativ` |
 | **v0.4** ✅ | Alle transportmidler: tog, bane, trikk, buss og båt | Merkelapper, enklere visning når det går ofte | `transportmiddel`, `intervall_min` |
 | **v0.5** | Buss for tog, Entur SX-avvik og Bane NOR | Status «Buss for tog», avviksmeldinger med årsak, planlagt arbeid på forhånd | Varsel kvelden før planlagt arbeid, MQTT Discovery når broker finnes |
-| **v0.6** | Lagrer observasjoner og regner ut punktlighet | Statistikkskjermen | Punktlighet i `/api/ha` |
-| **v0.7** | Togsett (antall sett, redusert tog) | Togsett i listen | Attributter for togsett, blueprint for varsler |
+| **v0.6** | Pendlerturene de neste dagene | Fanen Fremover med varselprikk | `fremover` i `/api/ha`, varsel kvelden før |
+| **v0.7** | Lagrer observasjoner og regner ut punktlighet | Statistikkskjermen | Punktlighet i `/api/ha` |
+| **v0.8** | Togsett (antall sett, redusert tog) | Togsett i listen | Attributter for togsett, blueprint for varsler |
 
 ## v0.1: ferdig
 
@@ -232,10 +233,14 @@ Byttet med statistikken fordi buss for tog er en stor knirk.
 
 1. ✅ (0.5.0) Historikk over varsler de siste 24 timene. Backend henter varslene fra Entur hvert 5. minutt (`situations` for kodeområdene til linjene, Vy ligger under NSB) og lagrer hver ny versjon i `historikk.json`. Visningen er en tidslinje nederst, lukket som standard.
 2. 🟡 (0.5.7, enkel versjon) Nå-skjermen tar med reiser med buss for tog (også bytte, for eksempel buss Sande–Drammen og tog videre). Status «Buss for tog» er alltid knirk. Bussene vises bare når de er fremme før neste tog. Gangtid fra stasjonen til bussholdeplassen legges til når Entur sender den som eget gangledd. Bygget med testdata i Entur-format, siden det ikke fantes planlagt buss for tog i Entur da: sjekkes mot ekte data neste gang Vy legger inn planlagt arbeid (gangledd, hvilke reiser Entur foreslår når det også går tog, reiser med to bytter).
-3. Varsler (Entur SX) med årsak, for eksempel «Planlagt arbeid: Drammen–Stokke».
-4. Planlagt arbeid vises på forhånd, og HA kan varsle kvelden før.
+3. ✅ Varsler (Entur SX) med årsak, for eksempel «Planlagt arbeid: Drammen–Stokke». Gjort underveis: tekstene vises i panelene, på radene og i historikken.
+4. ✅ (0.6.0) Planlagt arbeid vises på forhånd, i fanen Fremover, og HA kan varsle kvelden før.
 
-## Deretter: v0.6 statistikk
+## v0.6 Fremover
+
+✅ (0.6.0) Fanen Fremover viser pendlervinduene i dag som ikke har startet, og dagene fra i morgen til og med neste pendlerdag, med varsler og avganger i hvert pendlervindu. Dager uten pendling viser bare varsler. Prikk på fanen ved varsler, innstilte avganger, avvik, buss for tog, ståplass eller kort tog uten mye plass. `/api/ha` har `fremover`. Bare pendlerstrekningene er med.
+
+## Deretter: v0.7 statistikk
 
 1. Planlagt innhenting hvert minutt i rushtiden, og lagring av hver observasjon i SQLite.
 2. Beregne punktlighet per avgang og ukedag.

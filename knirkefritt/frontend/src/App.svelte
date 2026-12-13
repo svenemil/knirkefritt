@@ -2,11 +2,14 @@
   import Ikon from './lib/Ikon.svelte';
   import Naa from './lib/Naa.svelte';
   import Statistikk from './lib/Statistikk.svelte';
+  import Fremover from './lib/Fremover.svelte';
+  import { hentFremover } from './lib/api.js';
   import Innstillinger from './lib/Innstillinger.svelte';
   import { tema } from './lib/tema.svelte.js';
 
   const FANER = [
     { id: 'naa', navn: 'Nå', ikon: 'naa' },
+    { id: 'fremover', navn: 'Fremover', ikon: 'fremover' },
     { id: 'stat', navn: 'Statistikk', ikon: 'stat' },
     { id: 'innst', navn: 'Innstillinger', ikon: 'innst' },
   ];
@@ -14,11 +17,33 @@
   let fane = $state('naa');
 
   $effect(() => tema.bruk());
+
+  // Fremover hentes også i bakgrunnen, så fanen kan få en prikk når det finnes varsler
+  let fremover = $state(null);
+  let fremoverFeil = $state(null);
+  async function oppdaterFremover() {
+    try {
+      fremover = await hentFremover();
+      fremoverFeil = null;
+    } catch (e) {
+      fremoverFeil = e.message;
+    }
+  }
+  $effect(() => {
+    oppdaterFremover();
+    const id = setInterval(oppdaterFremover, 10 * 60 * 1000);
+    return () => clearInterval(id);
+  });
+  $effect(() => {
+    if (fane === 'fremover') oppdaterFremover();
+  });
 </script>
 
 <main>
   {#if fane === 'naa'}
     <Naa />
+  {:else if fane === 'fremover'}
+    <Fremover data={fremover} feil={fremoverFeil} oppdater={oppdaterFremover} />
   {:else if fane === 'stat'}
     <Statistikk />
   {:else}
@@ -29,7 +54,10 @@
 <nav aria-label="Hovedmeny">
   {#each FANER as f}
     <button class:aktiv={fane === f.id} aria-current={fane === f.id ? 'page' : undefined} onclick={() => (fane = f.id)}>
-      <Ikon navn={f.ikon} str={22} />
+      <span class="ikon">
+        <Ikon navn={f.ikon} str={22} />
+        {#if f.id === 'fremover' && fremover?.varsel}<i class="prikk" aria-label="varsler"></i>{/if}
+      </span>
       <span>{f.navn}</span>
     </button>
   {/each}
@@ -69,6 +97,21 @@
     color: var(--dempet);
     font-size: 12px;
     font-weight: 500;
+  }
+
+  .ikon {
+    position: relative;
+    display: flex;
+  }
+  .prikk {
+    position: absolute;
+    top: -1px;
+    right: -4px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--warn);
+    box-shadow: 0 0 0 2px var(--bg);
   }
 
   nav button.aktiv {

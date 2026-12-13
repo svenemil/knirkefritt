@@ -42,9 +42,10 @@
   const BELEGG = { mye_plass: 'mye plass', faa_seter: 'få seter', staaplass: 'ståplass', fullt: 'fullt' };
   const beleggNavn = $derived(!a.innstilt && BELEGG[a.belegg]);
   const andreMeldinger = $derived(a.meldinger.filter((m) => !erKortTogMelding(m) && !a.grunner.includes(m.tittel)));
-  /** «om 36 min», «om 1 t 12 min», «nå» */
+  /** «om 36 min», «om 1 t 12 min», «nå». Ingenting mer enn 12 timer frem (fanen Fremover). */
   function omTekst(iso) {
     const m = Math.max(0, minutterTil(iso, naa));
+    if (m > 720) return null;
     if (m === 0) return 'nå';
     return m < 60 ? `om ${m} min` : `om ${Math.floor(m / 60)} t${m % 60 ? ` ${m % 60} min` : ''}`;
   }
@@ -70,7 +71,7 @@
     {/if}
     {#if gaa && gaa.type !== 'paa_vei'}<p class="gaa {gaa.type}">{gaaTekst(gaa)}</p>{/if}
     {#if a.buss_for_tog}{@render reisedeler()}{/if}
-    <p>{[a.buss_for_tog ? '' : forste, !a.innstilt && `avgang ${omTekst(a.forventet_avgang)}`, beleggNavn].filter(Boolean).join(' · ')}</p>
+    <p>{[a.buss_for_tog ? '' : forste, !a.innstilt && omTekst(a.forventet_avgang) && `avgang ${omTekst(a.forventet_avgang)}`, beleggNavn].filter(Boolean).join(' · ')}</p>
     {#if merAvvik}<p class="avvik">{merAvvik}</p>{/if}
     {#each andreMeldinger as m (m.tittel)}<p class="avvik">{m.tittel}{#if m.tekst}<span class="tekst">{m.tekst}</span>{/if}</p>{/each}
     {#if kort && kortForklaring}<p class="forklaring">{kortForklaring}</p>{/if}

@@ -121,7 +121,8 @@ class EnturKlient:
         await self._http.aclose()
 
     async def direkte_reiser(self, fra: str, til: str, antall: int = 12,
-                             tid: datetime | None = None, modus: str | None = "rail") -> list[dict]:
+                             tid: datetime | None = None, modus: str | None = "rail",
+                             vindu: int = 240) -> list[dict]:
         """Reiser uten bytte, som liste av «legs» (én avgang per reise).
 
         `modus` er ett av MODUSER, eller None for alle (brukes når du legger til en strekning).
@@ -131,7 +132,7 @@ class EnturKlient:
             raise ValueError(f"Ukjent transportmiddel: {modus}")
         moduser_gql = ", ".join(f"{{transportMode: {m}}}" for m in moduser)
         reiser = []
-        for moenster in await self._reiser(fra, til, antall, tid, moduser_gql):
+        for moenster in await self._reiser(fra, til, antall, tid, moduser_gql, vindu):
             kjoring = [leg for leg in moenster["legs"] if leg["mode"] != "foot"]
             if len(kjoring) == 1 and kjoring[0]["mode"] in moduser:
                 reiser.append(kjoring[0])
@@ -150,14 +151,14 @@ class EnturKlient:
         return list(situasjoner.values())
 
     async def bussreiser(self, fra: str, til: str, antall: int = 12,
-                         tid: datetime | None = None) -> list[list[dict]]:
+                         tid: datetime | None = None, vindu: int = 240) -> list[list[dict]]:
         """Reiser med buss for tog på minst én del, som lister av «legs» (gange medregnet).
 
         Her er bytte lov, siden det er Vy som har bestemt det: buss Sande → Drammen og R13 videre.
         Reiser med bare tog og bytte er ikke med.
         """
         reiser = []
-        for moenster in await self._reiser(fra, til, antall, tid, BUSS_FOR_TOG):
+        for moenster in await self._reiser(fra, til, antall, tid, BUSS_FOR_TOG, vindu):
             kjoring = [leg for leg in moenster["legs"] if leg["mode"] != "foot"]
             if (any(_er_buss_for_tog(leg) for leg in kjoring)
                     and all(leg["mode"] == "rail" or _er_buss_for_tog(leg) for leg in kjoring)):
@@ -179,9 +180,9 @@ class EnturKlient:
         return data["data"]["situations"]
 
     async def _reiser(self, fra: str, til: str, antall: int, tid: datetime | None,
-                      moduser_gql: str) -> list[dict]:
-        """Rå tripPatterns fra Entur, mellomlagret noen sekunder."""
-        noekkel = (fra, til, antall, tid.isoformat() if tid else None, moduser_gql)
+                      moduser_gql: str, vindu: int = 240) -> list[dict]:
+        """Rå tripPatterns fra Entur, mellomlagret noen sekunder. `vindu` er søkevinduet i minutter."""
+        noekkel = (fra, til, antall, tid.isoformat() if tid else None, moduser_gql, vindu)
         # Rutetider mange timer frem endrer seg sjelden: hold dem lenger
         levetid = 600 if tid and (tid - datetime.now(tid.tzinfo)).total_seconds() > 3600 else self._cache_sekunder
         treff = self._cache.get(noekkel)
@@ -191,7 +192,7 @@ class EnturKlient:
         # Uten søkevindu velger Entur et kort vindu selv (bare tre tog fra Brakerøya). Fire timer
         # dekker listen frem til pendlervinduet slutter; antall begrenser når det går ofte.
         variabler = {"fra": fra, "til": til, "antall": antall,
-                     "tid": tid.isoformat() if tid else None, "vindu": 240}
+                     "tid": tid.isoformat() if tid else None, "vindu": vindu}
         try:
             sporring = SPORRING.replace("MODUSER", moduser_gql)
             svar = await self._http.post(URL, json={"query": sporring, "variables": variabler})

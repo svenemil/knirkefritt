@@ -40,6 +40,7 @@ export function lagretNaa() {
 }
 
 export const hentInnstillinger = () => kall('api/innstillinger');
+export const hentFremover = () => kall('api/fremover');
 
 export const lagreInnstillinger = (innst) =>
   kall('api/innstillinger', { method: 'PUT', body: JSON.stringify(innst) });

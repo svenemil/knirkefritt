@@ -21,7 +21,8 @@
 {/snippet}
 
 <h1>Fremover</h1>
-<p class="forbehold">Rutetider og prognoser. Kort tog og avvik kommer ofte først samme morgen.</p>
+<p class="forbehold"><strong>Bare pendlerstrekningene dine</strong> (Innstillinger → Pendlerprofil).<br />
+  Rutetider og prognoser. Kort tog og avvik kommer ofte først samme morgen.</p>
 
 {#if data}
   {#each data.dager as d (d.dato)}
@@ -73,6 +74,10 @@
     margin: 0 0 8px;
     color: var(--dempet);
     font-size: 14px;
+  }
+  .forbehold strong {
+    color: var(--fg);
+    font-weight: 550;
   }
   h2 {
     margin: 24px 0 0;

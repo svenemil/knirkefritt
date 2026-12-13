@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.6.1
+
+- Fremover sier øverst at fanen bare viser pendlerstrekningene dine, og hvor du endrer dem (Innstillinger → Pendlerprofil).
+
 ## 0.6.0
 
 - **Ny fane: Fremover.** Viser pendlerturene som Nå-fanen ikke viser ennå: først pendlervinduene i dag som ikke har startet («I dag · resten av dagen»), så dagene fra i morgen til og med neste pendlerdag. Mandag 07:15 er det hjemturen i dag og tirsdag. En ukedagskveld er det i morgen. Lørdag kveld er det søndag, med bare varsler, og mandag, med avgangene.

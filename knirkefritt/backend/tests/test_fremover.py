@@ -75,3 +75,24 @@ def test_varsel_gir_prikk_og_oppsummering():
     linjer = fremover.oppsummer(svar)
     assert any(l.endswith(": Planlagt arbeid") for l in linjer)
     assert any(l.endswith(": 06:38 innstilt") for l in linjer)
+
+
+def test_resten_av_dagen():
+    i = innst()
+    mandag_morgen = datetime(2026, 12, 14, 7, 15, tzinfo=TZ)  # i morgenvinduet (05–11)
+    assert [v.navn for v in fremover.vinduer_resten_av_dagen(i, mandag_morgen)] == ["ettermiddag"]
+    assert fremover.vinduer_resten_av_dagen(i, datetime(2026, 12, 14, 12, tzinfo=TZ)) == []
+    assert fremover.vinduer_resten_av_dagen(i, datetime(2026, 12, 13, 4, tzinfo=TZ)) == []  # søndag
+
+
+def test_beregn_mandag_morgen_gir_i_dag_og_tirsdag():
+    entur = FalskEntur([leg("06:08", belegg="manySeatsAvailable")])
+    svar = asyncio.run(fremover.beregn(entur, innst(), datetime(2026, 12, 14, 7, 15, tzinfo=TZ)))
+    i_dag, tirsdag = svar.dager
+    assert i_dag.i_dag and i_dag.navn == "I dag" and [t.vindu for t in i_dag.turer] == ["ettermiddag"]
+    assert tirsdag.navn == "Tirsdag 15. des." and len(tirsdag.turer) == 2
+
+
+def test_beregn_kveld_gir_ikke_i_dag():
+    svar = asyncio.run(fremover.beregn(FalskEntur([]), innst(), datetime(2026, 12, 14, 23, 59, 30, tzinfo=TZ)))
+    assert [d.navn for d in svar.dager] == ["Tirsdag 15. des."]

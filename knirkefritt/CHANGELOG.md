@@ -2,7 +2,7 @@
 
 ## 0.6.0
 
-- **Ny fane: Fremover.** Viser pendlerturene fra i morgen til og med neste pendlerdag. En ukedagskveld er det i morgen. Lørdag kveld er det søndag, med bare varsler, og mandag, med avgangene.
+- **Ny fane: Fremover.** Viser pendlerturene som Nå-fanen ikke viser ennå: først pendlervinduene i dag som ikke har startet («I dag · resten av dagen»), så dagene fra i morgen til og med neste pendlerdag. Mandag 07:15 er det hjemturen i dag og tirsdag. En ukedagskveld er det i morgen. Lørdag kveld er det søndag, med bare varsler, og mandag, med avgangene.
   - Avgangene i hvert pendlervindu, med samme rader som under Senere: kort tog, innstilte avganger, avvik og buss for tog. Ingen gå-tider.
   - Varsler som planlagt arbeid står over avgangene.
   - Oransje prikk på fanen når det finnes varsler, innstilte avganger, avvik, buss for tog, ståplass eller kort tog uten mye plass. Halvknirk gir ikke prikk alene.

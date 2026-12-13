@@ -1,6 +1,9 @@
-"""Fremover: pendlerturene de neste dagene, fra i morgen til og med neste pendlerdag.
+"""Fremover: pendlerturene som Nå-fanen ikke viser ennå.
 
-Eksempel lørdag kveld: søndag (ingen pendling, bare varsler) og mandag (avgangene i hvert
+Først pendlervinduene i dag som ikke har startet (vinduet du er i, hører til Nå-fanen), så
+dagene fra i morgen til og med neste pendlerdag.
+
+Eksempel mandag 07:15: i dag 14:00–18:00, og tirsdag. Eksempel lørdag kveld: søndag (ingen pendling, bare varsler) og mandag (avgangene i hvert
 pendlervindu). En vanlig ukedagskveld: bare i morgen.
 
 Rutetider, planlagt arbeid, buss for tog, kort tog og beleggsprognose ligger ofte i Entur
@@ -51,8 +54,9 @@ class Tur(BaseModel):
 
 class Dag(BaseModel):
     dato: date
-    navn: str  # «Mandag 14. des.»
+    navn: str  # «Mandag 14. des.» eller «I dag»
     pendlerdag: bool
+    i_dag: bool = False  # bare vinduene som ikke har startet
     turer: list[Tur]
     varsel: bool = False
 
@@ -121,17 +125,26 @@ async def _tur(entur: EnturKlient, innst: Innstillinger, v: Tidsvindu, dag: date
     return tur
 
 
+def vinduer_resten_av_dagen(innst: Innstillinger, naa: datetime) -> list[Tidsvindu]:
+    """Pendlervinduene i dag som ikke har startet ennå. Tom liste når i dag ikke er en pendlerdag."""
+    if naa.weekday() not in innst.pendling.dager:
+        return []
+    return sorted((v for v in innst.pendling.vinduer if v.fra > naa.time()), key=lambda v: v.fra)
+
+
 async def beregn(entur: EnturKlient, innst: Innstillinger, naa: datetime) -> FremoverSvar:
     vinduer = sorted(innst.pendling.vinduer, key=lambda v: v.fra)
+    i_dag = naa.date()
     dager = dager_fremover(innst, naa)
-    oppgaver = [(d, d.weekday() in innst.pendling.dager, v) for d in dager for v in vinduer]
+    oppgaver = [(i_dag, True, v) for v in vinduer_resten_av_dagen(innst, naa)]
+    oppgaver += [(d, d.weekday() in innst.pendling.dager, v) for d in dager for v in vinduer]
     turer = await asyncio.gather(*(_tur(entur, innst, v, d, p) for d, p, v in oppgaver))
     ut = []
-    for d in dager:
-        pendlerdag = d.weekday() in innst.pendling.dager
+    for d in ([i_dag] if oppgaver and oppgaver[0][0] == i_dag else []) + dager:
+        pendlerdag = d == i_dag or d.weekday() in innst.pendling.dager
         mine = [t for (dd, _, _), t in zip(oppgaver, turer) if dd == d and t is not None]
-        ut.append(Dag(dato=d, navn=dagnavn(d), pendlerdag=pendlerdag, turer=mine,
-                      varsel=any(t.varsel for t in mine)))
+        ut.append(Dag(dato=d, navn="I dag" if d == i_dag else dagnavn(d), pendlerdag=pendlerdag,
+                      i_dag=d == i_dag, turer=mine, varsel=any(t.varsel for t in mine)))
     return FremoverSvar(dager=ut, varsel=any(d.varsel for d in ut), oppdatert=naa)
 
 

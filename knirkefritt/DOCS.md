@@ -179,7 +179,7 @@ Nederst på Nå-skjermen ligger historikken over varsler fra Vy og Bane NOR de s
 
 ### Fremover
 
-Fanen **Fremover** viser pendlerturene fra i morgen til og med neste pendlerdag. En vanlig ukedagskveld er det bare i morgen. Lørdag kveld er det søndag og mandag: Dager uten pendling viser bare varsler, for eksempel «Buss for tog Drammen–Stokke», mens pendlerdagen viser avgangene i hvert pendlervindu.
+Fanen **Fremover** viser pendlerturene som Nå-fanen ikke viser ennå. Først kommer pendlervinduene i dag som ikke har startet, som hjemturen når du ser på appen om morgenen. Vinduet du er i, står på Nå. Deretter kommer dagene fra i morgen til og med neste pendlerdag. En vanlig ukedagskveld er det bare i morgen. Lørdag kveld er det søndag og mandag: Dager uten pendling viser bare varsler, for eksempel «Buss for tog Drammen–Stokke», mens pendlerdagen viser avgangene i hvert pendlervindu.
 
 - Radene er som under **Senere**, med kort tog, innstilte avganger og avvik, men uten gå-tider.
 - Varsler som planlagt arbeid står over avgangene. Trykk for å lese teksten.

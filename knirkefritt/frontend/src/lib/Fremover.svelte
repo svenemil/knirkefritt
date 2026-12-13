@@ -26,7 +26,7 @@
 {#if data}
   {#each data.dager as d (d.dato)}
     <h2 class:varsel={d.varsel}>
-      {d.navn}{#if d.varsel}<span class="prikk" aria-label="har varsler"></span>{/if}{#if !d.pendlerdag}<span class="fri">&nbsp;· ingen pendling</span>{/if}
+      {d.navn}{#if d.varsel}<span class="prikk" aria-label="har varsler"></span>{/if}{#if d.i_dag}<span class="fri">&nbsp;· resten av dagen</span>{:else if !d.pendlerdag}<span class="fri">&nbsp;· ingen pendling</span>{/if}
     </h2>
 
     {#each d.turer as t (t.vindu)}

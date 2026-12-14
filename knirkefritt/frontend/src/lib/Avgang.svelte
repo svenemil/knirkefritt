@@ -56,7 +56,7 @@
   {#each viste as d, i (i)}
     <p class="del">
       <span class="del-ikon"><Ikon navn={d.buss ? 'buss' : 'tog'} str={15} /></span>
-      <span>{d.buss ? '' : `${d.linje ?? ''} `}{klokke(d.avgang)} {d.fra}{d.spor ? ` spor ${d.spor}` : ''} → {d.til} {klokke(d.ankomst)}</span>
+      <span>{d.linje ? `${d.linje} ` : ''}{klokke(d.avgang)} {d.fra}{d.spor ? ` spor ${d.spor}` : ''} → {d.til} {klokke(d.ankomst)}</span>
     </p>
   {/each}
   {#if resten > 0}
@@ -118,7 +118,7 @@
         <span class="ikon"><Ikon navn={ikon} str={16} /></span>
         {#if kompaktGrunn}<span class="grunn" class:fast={a.innstilt}>{kompaktGrunn}</span>{/if}
         {#if kort}<span class="kort-tog">kort tog</span>{/if}
-        {#if a.buss_for_tog && !a.innstilt}<span class="kort-tog">{'buss'}<span class="bytter">{a.bytter ? ` · ${a.bytter} bytte${a.bytter > 1 ? 'r' : ''}` : ''}</span></span>{/if}
+        {#if a.buss_for_tog && !a.innstilt}<span class="kort-tog">{'buss'}<span class="bytter">{a.bytter ? ` · ${a.bytter} bytte${a.bytter > 1 ? 'r' : ''}` : a.deler?.[0]?.linje ? ` ${a.deler[0].linje}` : ''}</span></span>{/if}
         {#if a.belegg}<span class="belegg-liten"><Belegg belegg={a.belegg} /></span>{/if}
         {#if gaa}
           <span class="gaa-liten {gaa.type}">{gaa.type === 'rolig' ? `gå ${gaa.tid}` : gaa.type === 'paa_vei' ? (gaa.om > 0 ? `går om ${gaa.om} min` : 'går nå') : 'skynd deg'}</span>

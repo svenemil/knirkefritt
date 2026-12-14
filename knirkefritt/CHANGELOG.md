@@ -1,5 +1,10 @@
 # Endringslogg
 
+## 0.7.1
+
+- **Innstillinger lagres av seg selv.** Appen lagrer 1 sekund etter siste endring, og med én gang hvis du bytter fane før det. Lagre-knappen nederst er borte.
+- En lapp over menyen viser «Lagrer …» og «✓ Lagret». Er noe galt, for eksempel at Fra er etter Til, blir en rød lapp stående med feilen til du har rettet det. Det du har skrevet beholdes.
+
 ## 0.7.0
 
 - **Statistikk, del 1:** Knirkefritt lagrer hvordan pendleravgangene faktisk gikk. Hvert 10. minutt, fra et pendlervindu starter til to timer etter at det slutter, hentes avgangene i vinduet og lagres i `statistikk.db` i datamappen. Entur har bare faktiske tider for i dag, så tallene starter fra du oppdaterer. Data eldre enn ett år slettes.

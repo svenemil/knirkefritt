@@ -198,7 +198,7 @@ def _er_buss(leg: dict) -> bool:
 def _del(leg: dict) -> Del:
     fra, til = leg["fromEstimatedCall"], leg["toEstimatedCall"]
     buss = _er_buss(leg)
-    return Del(buss=buss, linje=None if buss else (leg.get("line") or {}).get("publicCode"),
+    return Del(buss=buss, linje=(leg.get("line") or {}).get("publicCode"),  # «R13», eller «R23x» for bussen
                fra=_sted(leg.get("fromPlace")), til=_sted(leg.get("toPlace")),
                avgang=datetime.fromisoformat(fra["expectedDepartureTime"]),
                ankomst=datetime.fromisoformat(til["expectedArrivalTime"]),
@@ -206,10 +206,10 @@ def _del(leg: dict) -> Del:
 
 
 def _reisenavn(deler: list[Del]) -> str:
-    """«Buss», «Buss til Drammen, R13 videre» eller «R13 til Ål, buss videre · 2 bytter»."""
+    """«Buss R23x», «Buss til Drammen, R13 videre» eller «R13 til Ål, buss videre · 2 bytter»."""
     navn = lambda d, stor: ("Buss" if stor else "buss") if d.buss else (d.linje or "tog")  # noqa: E731
     if len(deler) == 1:
-        return "Buss"
+        return f"Buss {deler[0].linje}" if deler[0].linje else "Buss"
     tekst = f"{navn(deler[0], True)} til {deler[0].til}, {navn(deler[1], False)} videre"
     return tekst + (f" · {len(deler) - 1} bytter" if len(deler) > 2 else "")
 
@@ -251,16 +251,16 @@ def til_bussreise(legs: list[dict], terskel_min: int, mine_avganger: list[str],
 
 
 def nyttige_bussreiser(busser: list[Avgang], tog: list[Avgang]) -> list[Avgang]:
-    """Bussreiser som er fremme før neste tog som går etter dem. Går det ikke tog, alle.
+    """Alle bussreisene, uten dobbelt (samme avgang og ankomst).
 
-    Eksempel: buss 22:54 fremme 23:58, neste tog 23:05 fremme 23:40 → bussen tas ikke med.
+    Står du på stasjonen og det går en buss for tog, skal den stå i listen, også når toget er
+    raskere. Bussen er alltid knirk, så toget anbefales foran den. (`tog` brukes ikke lenger,
+    men beholdes så kallene er like.)
     """
-    gaar = sorted((t for t in tog if not t.innstilt), key=lambda t: t.forventet_avgang)
     ut, sett = [], set()
     for b in sorted(busser, key=lambda b: (b.forventet_avgang, b.forventet_ankomst)):
-        neste = next((t for t in gaar if t.forventet_avgang >= b.forventet_avgang), None)
         noekkel = (b.forventet_avgang, b.forventet_ankomst)
-        if noekkel not in sett and (neste is None or b.forventet_ankomst < neste.forventet_ankomst):
+        if noekkel not in sett:
             ut.append(b)
             sett.add(noekkel)
     return ut

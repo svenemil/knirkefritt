@@ -92,16 +92,27 @@ def tog(avgang: str, ankomst: str):
     return til_avgang(kjoring("Sande stasjon", "Oslo S", avgang, ankomst, linje="RE11", spor="2"), 3, [])
 
 
-def test_bare_busser_som_er_fremme_for_neste_tog():
+def test_ekte_buss_for_tog_fra_aas():
+    """Slik Entur sendte det 14. des.: R23x Ås stasjon → Oslo S Trelastgata, uten gangledd."""
+    leg = kjoring("Ås stasjon", "Oslo S Trelastgata", "07:01", "07:34")
+    leg["line"] = {"id": "VYG:Line:R23x", "publicCode": "R23x"}
+    a = til_bussreise([leg], 3, [], gangtid_min=7)
+    assert (a.linje, a.tid, a.status, a.bytter) == ("Buss R23x", "07:01", "knirk", 0)
+    assert (a.deler[0].linje, a.deler[0].fra, a.deler[0].til) == ("R23x", "Ås", "Oslo S Trelastgata")
+    assert a.gaa_senest.strftime("%H:%M") == "06:54"
+    # R21 07:15 er fremme samtidig og anbefales, men bussen står i listen før den
+    t = tog("07:15", "07:34")
+    alle = nyttige_bussreiser([a], [t]) + [t]
+    assert lag_dom(alle, KL("06:47")).anbefalt == "07:15"
+    assert [x.tid for x in del_opp(alle, KL("06:47"))[0]] == ["07:01", "07:15"]
+
+
+def test_alle_busser_vises_ogsaa_naar_toget_er_raskere():
     tidlig = til_bussreise(BARE_BUSS, 3, [])  # 22:40 → 23:50
     sen = til_bussreise(BUSS_OG_TOG, 3, [])  # 22:54 → 23:58
-    # Tog 22:50 → 23:30: bussen 22:40 er fremme etter toget og tas ikke med.
-    # Bussen 22:54 går etter siste tog, så den er med.
-    assert [b.tid for b in nyttige_bussreiser([tidlig, sen], [tog("22:50", "23:30")])] == ["22:54"]
-    # Tog 23:34 → 00:01 (neste dag): bussene er fremme før
-    neste = til_avgang(kjoring("Sande stasjon", "Oslo S", "23:34", "23:59", linje="RE11"), 3, [])
-    assert [b.tid for b in nyttige_bussreiser([tidlig, sen], [neste])] == ["22:40", "22:54"]
-    # Uten tog: alle, uten dobbelt
+    # Tog 22:50 → 23:30 er raskere, men bussen 22:40 skal likevel stå i listen
+    assert [b.tid for b in nyttige_bussreiser([tidlig, sen], [tog("22:50", "23:30")])] == ["22:40", "22:54"]
+    # Uten dobbelt
     assert [b.tid for b in nyttige_bussreiser([tidlig, tidlig, sen], [])] == ["22:40", "22:54"]
 
 

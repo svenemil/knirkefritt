@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 0.6.2
+
+- **Buss for tog står alltid i listen**, også når toget er raskere. Står du på stasjonen og det går en buss for tog, skal appen vise den. Bussen er fortsatt knirk, så toget anbefales foran den. Før ble bussen bare vist når den var fremme før neste tog.
+- Bussen viser linjenummeret fra Entur, for eksempel «buss R23x» og «🚌 R23x 07:01 Ås → Oslo S Trelastgata 07:34».
+- Sjekket mot ekte data (R23x Ås → Oslo S, 14. des.): bussen går fra stasjonen uten eget gangledd, og Entur foreslår bare rene bussreiser når toget også går. Reiser med to bytter er ennå ikke sett.
+
 ## 0.6.1
 
 - Fremover sier øverst at fanen bare viser pendlerstrekningene dine. Lenken «Endre pendlerprofil ›» åpner Innstillinger, ruller til pendlerprofilen og markerer kortene kort i blått.

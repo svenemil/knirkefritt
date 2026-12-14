@@ -1,5 +1,14 @@
 # Endringslogg
 
+## 0.7.0
+
+- **Statistikk, del 1:** Knirkefritt lagrer hvordan pendleravgangene faktisk gikk. Hvert 10. minutt, fra et pendlervindu starter til to timer etter at det slutter, hentes avgangene i vinduet og lagres i `statistikk.db` i datamappen. Entur har bare faktiske tider for i dag, så tallene starter fra du oppdaterer. Data eldre enn ett år slettes.
+- **Oppsummering** per pendlerstrekning: andel i rute, innstilte, kort tog, «Knirkefrie avganger: 164 av 214» og «Knirkefrie dager med ⭐ 08:08: 11 av 19».
+- **Per avgang:** stolpe med andel i rute (grønn fra 90 %, gul fra 70 %, ellers rød), median forsinkelse ved ankomst, innstilte og kort tog. ⭐ markerer «mine avganger».
+- Velg strekning (bare pendlerstrekningene) og periode: 20 dager eller 3 måneder.
+- Definisjoner: **I rute** er fremme mindre enn terskelen (3 min) forsinket og ikke innstilt. **Knirkefri** er i rute, uten avvik, ståplass eller kort tog. **Knirkefri dag** er når din første faste avgang (⭐) var knirkefri.
+- `/api/statistikk?strekning=…&periode=20` gir tallene.
+
 ## 0.6.3
 
 - Testbanneret for buss for tog forsvinner når bussen det viser til har gått. Backend ser da etter en ny med én gang, i stedet for å vente på neste sjekk annenhver time.

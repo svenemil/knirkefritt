@@ -240,8 +240,12 @@ Byttet med statistikken fordi buss for tog er en stor knirk.
 
 ✅ (0.6.0) Fanen Fremover viser pendlervinduene i dag som ikke har startet, og dagene fra i morgen til og med neste pendlerdag, med varsler og avganger i hvert pendlervindu. Dager uten pendling viser bare varsler. Prikk på fanen ved varsler, innstilte avganger, avvik, buss for tog, ståplass eller kort tog uten mye plass. `/api/ha` har `fremover`. Bare pendlerstrekningene er med.
 
-## Deretter: v0.7 statistikk
+## Neste: v0.7 statistikk
 
-1. Planlagt innhenting hvert minutt i rushtiden, og lagring av hver observasjon i SQLite.
-2. Beregne punktlighet per avgang og ukedag.
-3. Statistikkskjermen.
+Entur har bare faktiske tider for i dag, så Knirkefritt lagrer selv: hvert 10. minutt fra et pendlervindu starter til to timer etter at det slutter, i SQLite (`statistikk.db`). Belegg, kort tog og avvik beholdes fra tidligere observasjoner samme dag.
+
+1. ✅ (0.7.0) Oppsummering: andel i rute, innstilte, kort tog, knirkefrie avganger «x av y» og knirkefrie dager med første ⭐-avgang.
+2. ✅ (0.7.0) Per avgang: andel i rute, median forsinkelse ved ankomst, innstilte og kort tog. Velger for strekning og periode (20 dager / 3 mnd).
+3. Ukedager: andel i rute per ukedag, og hvilken dag som er verst.
+4. De siste dagene: én prikk per dag for din faste avgang (grønn, gul, rød). Trykk på en avgang for å se hver dag.
+5. Punktlighet i `/api/ha`.

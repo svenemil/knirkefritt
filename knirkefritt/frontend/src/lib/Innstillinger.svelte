@@ -1,5 +1,5 @@
 <script>
-  import { onMount, tick } from 'svelte';
+  import { onMount, onDestroy, tick } from 'svelte';
   import Ikon from './Ikon.svelte';
   import Gangtid from './Gangtid.svelte';
   import Transport from './Transport.svelte';
@@ -15,8 +15,13 @@
   let innst = $state(null);
   let mineTekst = $state([]); // «08:08, 08:38» per vindu
   let feil = $state(null);
-  let lagret = $state(false);
-  let lagrer = $state(false);
+  // Lagres av seg selv 1 sekund etter siste endring (og med én gang når du forlater fanen).
+  // lapp: { type: 'lagrer' | 'lagret' | 'feil', tekst }
+  let lapp = $state(null);
+  let ventende = null; // timer for lagring som venter
+  let lagrer = false;
+  let skitten = false; // endret mens vi lagret: lagre en gang til
+  let skjulLapp = null;
 
   onMount(async () => {
     try {
@@ -50,8 +55,16 @@
   }
 
   function endret() {
-    lagret = false;
+    clearTimeout(ventende);
+    ventende = setTimeout(lagre, 1000);
   }
+
+  onDestroy(() => {
+    if (ventende) {
+      clearTimeout(ventende);
+      lagre();
+    }
+  });
 
   let sletter = $state(false);
   let slettFeil = $state({});
@@ -80,8 +93,15 @@
   }
 
   async function lagre() {
-    feil = null;
+    ventende = null;
+    if (!innst) return;
+    if (lagrer) {
+      skitten = true;
+      return;
+    }
     lagrer = true;
+    clearTimeout(skjulLapp);
+    lapp = { type: 'lagrer', tekst: 'Lagrer …' };
     try {
       innst.pendling.vinduer.forEach((v, i) => {
         v.mine_avganger = mineTekst[i]
@@ -90,11 +110,17 @@
           .map((t) => t.replace('.', ':').padStart(5, '0'));
       });
       await lagreInnstillinger(innst);
-      lagret = true;
+      lapp = { type: 'lagret', tekst: 'Lagret' };
+      skjulLapp = setTimeout(() => (lapp = null), 2000);
     } catch (e) {
-      feil = e.message;
+      // Blir stående til neste endring; det du har skrevet beholdes
+      lapp = { type: 'feil', tekst: `Ikke lagret: ${e.message}` };
     } finally {
       lagrer = false;
+      if (skitten) {
+        skitten = false;
+        lagre();
+      }
     }
   }
 </script>
@@ -184,14 +210,18 @@
     </div>
   </section>
 
-  <button class="lagre" onclick={lagre} disabled={lagrer}>
-    {#if lagret}<Ikon navn="hake" str={18} /> Lagret{:else}Lagre{/if}
-  </button>
+{/if}
+
+{#if lapp}
+  <p class="lapp {lapp.type}" role="status" aria-live="polite">
+    {#if lapp.type === 'lagret'}<Ikon navn="hake" str={16} />{:else if lapp.type === 'feil'}<Ikon navn="knirk" str={16} />{/if}
+    <span>{lapp.tekst}</span>
+  </p>
 {/if}
 
 {#if feil}<p class="feil">{feil}</p>{/if}
 
-<p class="om">Knirkefritt v0.5 · Data fra Entur</p>
+<p class="om">Knirkefritt v0.7 · Data fra Entur</p>
 
 <style>
   h1 {
@@ -383,22 +413,34 @@
     font-size: 20px;
   }
 
-  .lagre {
-    display: inline-flex;
+  /* Lappen over menyen nederst: «Lagrer …», «✓ Lagret» eller feilen */
+  .lapp {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: calc(env(safe-area-inset-bottom) + 76px);
+    width: fit-content;
+    margin: 0 auto !important;
+    z-index: 5;
+    display: flex;
     align-items: center;
-    justify-content: center;
     gap: 6px;
-    width: 100%;
-    min-height: 50px;
-    margin-top: 20px;
-    border: 0;
-    border-radius: 14px;
+    max-width: 480px;
+    padding: 8px 14px;
+    border-radius: 99px;
     background: var(--fg);
     color: var(--bg);
-    font-weight: 650;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.2);
+    font-size: 14px;
+    font-weight: 550;
   }
-  .lagre:disabled {
-    opacity: 0.6;
+  .lapp.feil {
+    border-radius: 14px;
+    background: var(--bad);
+    color: var(--bg);
+  }
+  .lapp :global(svg) {
+    flex: none;
   }
   .feil {
     color: var(--bad);

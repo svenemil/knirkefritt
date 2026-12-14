@@ -179,11 +179,19 @@ Nederst på Nå-skjermen ligger historikken over varsler fra Vy og Bane NOR de s
 
 ### Fremover
 
-Fanen **Fremover** viser pendlerturene som Nå-fanen ikke viser ennå. Først kommer pendlervinduene i dag som ikke har startet, som hjemturen når du ser på appen om morgenen. Vinduet du er i, står på Nå. Deretter kommer dagene fra i morgen til og med neste pendlerdag. En vanlig ukedagskveld er det bare i morgen. Lørdag kveld er det søndag og mandag: Dager uten pendling viser bare varsler, for eksempel «Buss for tog Drammen–Stokke», mens pendlerdagen viser avgangene i hvert pendlervindu.
+Fanen **Fremover** viser alle avgangene i begge pendlerretningene: resten av dagen i dag, og hele døgnet for hver dag til og med neste pendlerdag. Mandag kveld er det resten av dagen og tirsdag. Lørdag kveld er det resten av dagen, søndag og mandag.
 
-- Radene er som under **Senere**, med kort tog, innstilte avganger og avvik, men uten gå-tider.
-- Varsler som planlagt arbeid står over avgangene. Trykk for å lese teksten.
-- Fanen får en **oransje prikk** når det finnes varsler, innstilte avganger, avvik, buss for tog, ståplass eller kort tog uten mye plass. Halvknirk (kort tog med mye plass) gir ikke prikk alene.
+- Hver dag og hver retning er en seksjon du kan åpne og lukke. Alt er lukket når du åpner fanen.
+- **Merket** på seksjonen viser den dårligste statusen og hvor mange avganger som har den:
+  | Merke | Betyr |
+  |---|---|
+  | ✓ | Alt i orden |
+  | 1 halvknirk | Kort tog med mye plass |
+  | 2 knirk | Avvik, buss for tog, ståplass, kort tog uten mye plass, eller forsinket |
+  | varsel | Et varsel, for eksempel planlagt arbeid, uten at en bestemt avgang er rammet |
+  | 1 innstilt | Innstilte avganger |
+- Radene er som under **Senere**, men uten gå-tider. Varsler står over avgangene.
+- Fanen får en **oransje prikk** ved knirk eller innstilte avganger. Halvknirk gir ikke prikk.
 - Bare pendlerstrekningene er med.
 
 Dette er en prognose. Rutetider, planlagt arbeid, buss for tog, kort tog og beleggsprognose ligger ofte i Entur kvelden før, men akutte avvik kommer først samme morgen.

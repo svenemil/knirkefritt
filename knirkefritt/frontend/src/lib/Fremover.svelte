@@ -24,34 +24,44 @@
 <p class="forbehold"><strong>Bare pendlerstrekningene dine</strong> · <button class="lenke" onclick={tilPendlerprofil}>Endre pendlerprofil ›</button><br />
   Rutetider og prognoser. Kort tog og avvik kommer ofte først samme morgen.</p>
 
+{#snippet merke(m, antall)}
+  <!-- Den dårligste statusen i seksjonen, og hvor mange avganger som har den -->
+  <span class="merke {m}">
+    {#if m === 'ok'}<Ikon navn="ok" str={16} /><span class="skjult">alt i orden</span>
+    {:else if m === 'halvknirk'}<span class="prikk"></span>{antall} halvknirk
+    {:else if m === 'knirk'}<Ikon navn="knirk" str={15} />{antall ? `${antall} knirk` : 'varsel'}
+    {:else}<Ikon navn="innstilt" str={15} />{antall} innstilt{/if}
+  </span>
+{/snippet}
+
 {#if data}
   {#each data.dager as d (d.dato)}
-    <h2 class:varsel={d.varsel}>
-      {d.navn}{#if d.varsel}<span class="prikk" aria-label="har varsler"></span>{/if}{#if d.i_dag}<span class="fri">&nbsp;· resten av dagen</span>{:else if !d.pendlerdag}<span class="fri">&nbsp;· ingen pendling</span>{/if}
-    </h2>
-
-    {#each d.turer as t (t.vindu)}
-      {#if d.pendlerdag}
-        <h3>{t.navn} <span>· {t.fra}–{t.til}</span></h3>
-        {#each t.meldinger as m (m.id)}{@render melding(m)}{/each}
-        {#if t.avganger.length}
-          <ul class="kort liste">
-            {#each t.avganger as a (a.id)}
-              <Avgang {a} kompakt transport={t.transport} gangtid={0} {naa} />
-            {/each}
-          </ul>
-        {:else}
-          <p class="tom">Ingen avganger i vinduet.</p>
-        {/if}
-      {:else if t.meldinger.length}
-        <h3>{t.navn}</h3>
-        {#each t.meldinger as m (m.id)}{@render melding(m)}{/each}
-      {/if}
-    {/each}
-
-    {#if !d.pendlerdag && !d.turer.some((t) => t.meldinger.length)}
-      <p class="tom"><Ikon navn="ok" str={16} /> Ingen kjente varsler</p>
-    {/if}
+    <details class="kort dag">
+      <summary>
+        <span class="pil"><Ikon navn="ned" str={18} /></span>
+        <span class="navn">{d.navn}{#if !d.pendlerdag}<span class="fri"> · ingen pendling</span>{/if}</span>
+        {@render merke(d.merke, d.antall)}
+      </summary>
+      {#each d.turer as t (t.strekning)}
+        <details class="tur">
+          <summary>
+            <span class="pil"><Ikon navn="ned" str={16} /></span>
+            <span class="navn">{t.navn}</span>
+            {@render merke(t.merke, t.antall)}
+          </summary>
+          {#each t.meldinger as m (m.id)}{@render melding(m)}{/each}
+          {#if t.avganger.length}
+            <ul class="liste">
+              {#each t.avganger as a (a.id)}
+                <Avgang {a} kompakt transport={t.transport} gangtid={0} {naa} />
+              {/each}
+            </ul>
+          {:else}
+            <p class="tom">Ingen flere avganger.</p>
+          {/if}
+        </details>
+      {/each}
+    </details>
   {/each}
 
   <p class="oppdatert">
@@ -94,37 +104,104 @@
     color: var(--fg);
     font-weight: 550;
   }
-  h2 {
-    margin: 24px 0 0;
-    font-size: 17px;
+  .dag {
+    padding: 0;
   }
-  h2 .fri {
+  .dag > summary,
+  .tur > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    list-style: none;
+    cursor: pointer;
+  }
+  .dag > summary::-webkit-details-marker,
+  .tur > summary::-webkit-details-marker {
+    display: none;
+  }
+  .dag > summary {
+    min-height: 56px;
+    padding: 12px 16px;
+    font-size: 17px;
+    font-weight: 650;
+  }
+  .tur {
+    border-top: 1px solid var(--linje);
+  }
+  .tur > summary {
+    min-height: 48px;
+    padding: 10px 16px;
+    font-weight: 550;
+  }
+  .pil {
+    display: flex;
+    flex: none;
+    color: var(--dempet);
+    transform: rotate(-90deg);
+    transition: transform 0.15s;
+  }
+  details[open] > summary > .pil {
+    transform: none;
+  }
+  .navn {
+    flex: 1;
+    min-width: 0;
+  }
+  .fri {
     color: var(--dempet);
     font-size: 15px;
     font-weight: 400;
+  }
+  .merke {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-size: 13px;
+    font-weight: 650;
     white-space: nowrap;
   }
-  .prikk {
-    display: inline-block;
-    margin: 0 2px 0 8px;
-    vertical-align: 2px;
-    width: 9px;
-    height: 9px;
+  .merke.ok {
+    padding: 0;
+    color: var(--ok);
+  }
+  .merke.halvknirk {
+    background: var(--warn-bg);
+    color: var(--warn);
+  }
+  .merke.halvknirk .prikk {
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
+    background: currentColor;
+  }
+  .merke.knirk {
     background: var(--warn);
+    color: var(--bg);
   }
-  h3 {
-    margin: 16px 0 0;
-    color: var(--dempet);
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+  .merke.innstilt {
+    background: var(--bad);
+    color: var(--bg);
   }
-  h3 span {
-    font-weight: 400;
-    letter-spacing: 0;
-    text-transform: none;
+  .skjult {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .tur .liste {
+    padding: 0 16px;
+  }
+  .tur .tom {
+    padding: 0 16px 12px;
+  }
+  .tur .melding {
+    margin: 0 16px 10px;
+    background: var(--flate-2);
+    box-shadow: none;
   }
   .kort {
     margin: 10px 0 0;

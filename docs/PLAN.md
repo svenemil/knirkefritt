@@ -238,7 +238,7 @@ Byttet med statistikken fordi buss for tog er en stor knirk.
 
 ## v0.6 Fremover
 
-✅ (0.6.0) Fanen Fremover viser pendlervinduene i dag som ikke har startet, og dagene fra i morgen til og med neste pendlerdag, med varsler og avganger i hvert pendlervindu. Dager uten pendling viser bare varsler. Prikk på fanen ved varsler, innstilte avganger, avvik, buss for tog, ståplass eller kort tog uten mye plass. `/api/ha` har `fremover`. Bare pendlerstrekningene er med.
+✅ (0.6.0) Fanen Fremover viser pendlervinduene i dag som ikke har startet, og dagene fra i morgen til og med neste pendlerdag, med varsler og avganger i hvert pendlervindu. Dager uten pendling viser bare varsler. Prikk på fanen ved varsler, innstilte avganger, avvik, buss for tog, ståplass eller kort tog uten mye plass. `/api/ha` har `fremover`. Bare pendlerstrekningene er med. Fra 0.7.2: alle avgangene hele døgnet i begge retninger (resten av i dag og dagene til neste pendlerdag), i sammenleggbare seksjoner per dag og retning med merke for dårligste status.
 
 ## Neste: v0.7 statistikk
 

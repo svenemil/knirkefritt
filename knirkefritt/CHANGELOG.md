@@ -1,5 +1,12 @@
 # Endringslogg
 
+## 0.7.2
+
+- **Fremover viser alle avgangene**, ikke bare pendlervinduene: resten av dagen i dag, og hele døgnet for hver dag til og med neste pendlerdag, i begge pendlerretningene.
+- **Sammenleggbare seksjoner:** Hver dag og hver retning kan åpnes og lukkes. Alt er lukket når du åpner fanen.
+- **Merke med dårligste status** på hver dag og hver retning, så du ser uten å åpne om alt er i orden: ✓ (alt i orden), «1 halvknirk», «2 knirk» (avvik, buss for tog, ståplass, kort tog uten mye plass, forsinket), «1 innstilt», eller «varsel» når det finnes et varsel uten at en bestemt avgang er rammet.
+- Prikken på fanen lyser fortsatt bare ved knirk og innstilte avganger, ikke ved halvknirk.
+
 ## 0.7.1
 
 - **Innstillinger lagres av seg selv.** Appen lagrer 1 sekund etter siste endring, og med én gang hvis du bytter fane før det. Lagre-knappen nederst er borte.

@@ -97,8 +97,8 @@ def bft_tider(tid: datetime, dager: int = 7) -> list[datetime]:
     return tider
 
 
-async def finn_buss_for_tog(entur: EnturKlient, strekninger, tid: datetime) -> str | None:
-    """Teksten til testvarselet for første treff, eller None."""
+async def finn_buss_for_tog(entur: EnturKlient, strekninger, tid: datetime) -> tuple[str, datetime] | None:
+    """Teksten til testvarselet og avgangstiden for første treff, eller None."""
     sett: set[str] = set()
     for s in strekninger:
         if s.transport != "rail" or s.par in sett:
@@ -114,8 +114,13 @@ async def finn_buss_for_tog(entur: EnturKlient, strekninger, tid: datetime) -> s
                 start = next((l for l in reiser[0] if l.get("mode") != "foot"), reiser[0][0])
                 avg = datetime.fromisoformat(start["fromEstimatedCall"]["expectedDepartureTime"]).astimezone(TZ)
                 return (f"Buss for tog i Entur for {s.fra_navn} → {s.til_navn}, "
-                        f"{_dagnavn(avg)} {avg:%H:%M}. Si fra til Claude.")
+                        f"{_dagnavn(avg)} {avg:%H:%M}. Si fra til Claude.", avg)
     return None
+
+
+def aktivt_testvarsel(funn: tuple[str, datetime] | None, tid: datetime) -> str | None:
+    """Teksten, men bare til bussen har gått. Neste sjekk finner eventuelt en ny."""
+    return funn[0] if funn and funn[1] >= tid else None
 
 
 async def _se_etter_buss_for_tog(app: FastAPI) -> None:
@@ -123,12 +128,16 @@ async def _se_etter_buss_for_tog(app: FastAPI) -> None:
         try:
             app.state.bft_test = await finn_buss_for_tog(app.state.entur, les_innstillinger().strekninger, naa())
             if app.state.bft_test:
-                log.info("Testvarsel: %s", app.state.bft_test)
+                log.info("Testvarsel: %s", app.state.bft_test[0])
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001
             log.exception("Testsjekk for buss for tog feilet")
-        await asyncio.sleep(BFT_INTERVALL)
+        # Har bussen gått før neste vanlige sjekk, se etter en ny rett etter at den gikk
+        vent = BFT_INTERVALL
+        if app.state.bft_test:
+            vent = min(vent, max(60, (app.state.bft_test[1] - naa()).total_seconds() + 60))
+        await asyncio.sleep(vent)
 
 # ---------- slutt MIDLERTIDIG ----------
 
@@ -291,7 +300,7 @@ async def _hent_naa(request: Request, strekning_id: str | None) -> NaaSvar:
         intervall_min=intervall,
         ofte=bool(innst.ofte_min and intervall and intervall <= innst.ofte_min),
         historikk=_historikk(s, hoved + senere, tid),
-        testvarsel=getattr(request.app.state, "bft_test", None),
+        testvarsel=aktivt_testvarsel(getattr(request.app.state, "bft_test", None), tid),
     )
 
 

@@ -40,6 +40,9 @@ export function lagretNaa() {
 }
 
 export const hentInnstillinger = () => kall('api/innstillinger');
+export const hentStatistikk = (strekning, periode) =>
+  kall(`api/statistikk?periode=${periode}${strekning ? `&strekning=${q(strekning)}` : ''}`);
+
 const CACHE_FREMOVER = 'knirkefritt:fremover';
 
 /** Som hentNaa: ved feil brukes siste lagrede svar, merket med `fraCache`. */

@@ -188,6 +188,15 @@ Fanen **Fremover** viser pendlerturene som Nå-fanen ikke viser ennå. Først ko
 
 Dette er en prognose. Rutetider, planlagt arbeid, buss for tog, kort tog og beleggsprognose ligger ofte i Entur kvelden før, men akutte avvik kommer først samme morgen.
 
+### Statistikk
+
+Fanen **Statistikk** viser hvordan pendleravgangene har gått. Knirkefritt lagrer selv hvordan hver avgang i pendlervinduene gikk, fra du installerte versjon 0.7.0, fordi Entur bare har faktiske tider for i dag.
+
+- **Oppsummering:** andel i rute, innstilte, kort tog, knirkefrie avganger og knirkefrie dager med din første faste avgang (⭐).
+- **Per avgang:** andel i rute, median forsinkelse ved ankomst, innstilte og kort tog.
+- **I rute** betyr fremme mindre enn terskelen forsinket (standard 3 min). **Knirkefri** betyr i rute, uten avvik, ståplass eller kort tog.
+- Velg strekning og periode (20 dager eller 3 måneder) øverst. Bare pendlerstrekningene er med.
+
 ### Belegg
 
 Tre små personer viser hvor fullt toget er der du går på. Dataene er Vy sin prognose, via Entur.

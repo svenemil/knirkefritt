@@ -28,7 +28,7 @@ from . import __version__
 from .entur import EnturFeil, EnturKlient, kodeomraader
 from statistics import median
 
-from . import fremover, historikk
+from . import fremover, historikk, statistikk
 from .historikk import Hendelse
 from .forhandsvis import oppsummer_per_modus
 from .innstillinger import (
@@ -59,6 +59,7 @@ async def levetid(app: FastAPI):
     log.info("Knirkefritt %s startet (ET-Client-Name: %s)", __version__, klientnavn)
     app.state.bft_test = None
     jobber = [asyncio.create_task(_samle_varsler(app)),
+              asyncio.create_task(_samle_statistikk(app)),
               asyncio.create_task(_se_etter_buss_for_tog(app))]  # MIDLERTIDIG
     yield
     for jobb in jobber:
@@ -79,6 +80,27 @@ async def _samle_varsler(app: FastAPI) -> None:
         except Exception:  # noqa: BLE001 – jobben skal aldri stoppe
             log.exception("Henting av varsler feilet")
         await asyncio.sleep(VARSEL_INTERVALL)
+
+
+STATISTIKK_INTERVALL = 600  # sekunder
+
+
+async def _samle_statistikk(app: FastAPI) -> None:
+    """Lagrer hvordan pendleravgangene gikk, hvert 10. minutt (se statistikk.py)."""
+    while True:
+        try:
+            con = statistikk.koble()
+            try:
+                antall = await statistikk.samle(app.state.entur, les_innstillinger(), naa(), con)
+            finally:
+                con.close()
+            if antall:
+                log.info("Statistikk: lagret %d avganger", antall)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 – jobben skal aldri stoppe
+            log.exception("Innsamling av statistikk feilet")
+        await asyncio.sleep(STATISTIKK_INTERVALL)
 
 
 # ---------- MIDLERTIDIG: testvarsel for buss for tog ----------
@@ -482,6 +504,21 @@ async def _hent_fremover(request: Request) -> fremover.FremoverSvar:
         raise HTTPException(502, str(e)) from e
     request.app.state.fremover = svar
     return svar
+
+
+@app.get("/api/statistikk", response_model=statistikk.StatistikkSvar)
+async def api_statistikk(strekning: str | None = None, periode: int = 20):
+    """Punktlighet for én pendlerstrekning, de siste `periode` pendlerdagene med data (20 eller 60)."""
+    innst = les_innstillinger()
+    if strekning is None:
+        strekning = aktiv_strekning(innst, les_tilstand(), naa()).strekning_id
+    con = statistikk.koble()
+    try:
+        return statistikk.svar(con, innst, strekning, naa(), max(1, min(periode, 260)))
+    except ValueError as e:
+        raise HTTPException(404, str(e)) from e
+    finally:
+        con.close()
 
 
 @app.get("/api/fremover", response_model=fremover.FremoverSvar)

@@ -4,7 +4,7 @@ Testdataene følger formatet fra Entur slik vi så det for Sande → Oslo S unde
 Drammen–Stokke (desember 2026): buss Sande → Drammen og R13 videre, eller buss hele veien.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from knirkefritt_app.status import (
     del_opp, lag_dom, nyttige_bussreiser, til_avgang, til_bussreise,
@@ -134,7 +134,7 @@ def test_tog_anbefales_foran_buss():
 import asyncio  # noqa: E402
 
 from knirkefritt_app.innstillinger import Strekning  # noqa: E402
-from knirkefritt_app.main import TZ, bft_tider, finn_buss_for_tog  # noqa: E402
+from knirkefritt_app.main import TZ, aktivt_testvarsel, bft_tider, finn_buss_for_tog  # noqa: E402
 
 
 def _s(id, fra, til, transport="rail"):
@@ -168,6 +168,11 @@ def test_testvarsel_en_retning_per_par_og_bare_tog():
 
 def test_testvarsel_tekst_ved_treff():
     entur = FalskEntur(2)
-    tekst = asyncio.run(finn_buss_for_tog(entur, [_s("sande-oslo", "A", "B")],
-                                          datetime(2026, 12, 12, 14, tzinfo=TZ)))
+    funn = asyncio.run(finn_buss_for_tog(entur, [_s("sande-oslo", "A", "B")],
+                                         datetime(2026, 12, 12, 14, tzinfo=TZ)))
+    tekst, avgang = funn
     assert tekst.startswith("Buss for tog i Entur for Sande → Oslo, ") and "Si fra til Claude" in tekst
+    # Banneret vises til bussen har gått
+    assert aktivt_testvarsel(funn, avgang - timedelta(minutes=1)) == tekst
+    assert aktivt_testvarsel(funn, avgang + timedelta(minutes=1)) is None
+    assert aktivt_testvarsel(None, avgang) is None

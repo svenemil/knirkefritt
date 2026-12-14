@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.6.3
+
+- Testbanneret for buss for tog forsvinner når bussen det viser til har gått. Backend ser da etter en ny med én gang, i stedet for å vente på neste sjekk annenhver time.
+
 ## 0.6.2
 
 - **Buss for tog står alltid i listen**, også når toget er raskere. Står du på stasjonen og det går en buss for tog, skal appen vise den. Bussen er fortsatt knirk, så toget anbefales foran den. Før ble bussen bare vist når den var fremme før neste tog.

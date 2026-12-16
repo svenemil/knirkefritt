@@ -11,14 +11,15 @@ FAERRE = {"id": "s1", "reportType": "general", "summary": [{"value": "Færre vog
           "description": [{"value": "5 vogner i stedet for 10 vogner.", "language": "no"}]}
 
 
-def leg(dato: str, avgang: str, ankomst: str, forsinket_ank: int = 0, innstilt=False, belegg=None, sit=None):
+def leg(dato: str, avgang: str, ankomst: str, forsinket_ank: int = 0, innstilt=False, belegg=None, sit=None,
+        sanntid=True):
     p_ank = datetime.fromisoformat(f"{dato}T{ankomst}:00+01:00")
     return {
         "mode": "rail", "line": {"publicCode": "R13", "id": "VYG:Line:R13"},
         "serviceJourney": {"id": f"sj-{dato}-{avgang}"},
         "fromEstimatedCall": {"aimedDepartureTime": f"{dato}T{avgang}:00+01:00",
                               "expectedDepartureTime": f"{dato}T{avgang}:00+01:00",
-                              "realtime": True, "cancellation": innstilt, "occupancyStatus": belegg,
+                              "realtime": sanntid, "cancellation": innstilt, "occupancyStatus": belegg,
                               "quay": {"publicCode": "2"}, "destinationDisplay": {"frontText": "Dal"}},
         "toEstimatedCall": {"aimedArrivalTime": p_ank.isoformat(),
                             "expectedArrivalTime": (p_ank + timedelta(minutes=forsinket_ank)).isoformat(),
@@ -98,3 +99,52 @@ def test_samle_bare_i_pendlervinduene():
     assert n == 1 and len(entur.kall) == 1  # bare 06:08 er i morgenvinduet
     # Søndag: ingenting
     assert asyncio.run(statistikk.samle(entur, innst, datetime(2026, 12, 13, 8, tzinfo=TZ), con)) == 0
+
+
+def test_rutetid_om_kvelden_overskriver_ikke_sanntid():
+    """Utpå dagen svarer Entur med rutetider for morgenens tog. Forsinkelsen skal stå."""
+    con = db()
+    statistikk.registrer(con, "x", [a("2026-12-16", "07:08", "07:41", forsinket_ank=6)],
+                         datetime(2026, 12, 16, 8, tzinfo=TZ))
+    statistikk.registrer(con, "x", [a("2026-12-16", "07:08", "07:41", sanntid=False)],
+                         datetime(2026, 12, 16, 22, tzinfo=TZ))
+    [r] = con.execute("SELECT * FROM avgang").fetchall()
+    assert (r["forsinkelse_ankomst"], r["sanntid"]) == (6, 1)
+    _, o, [s] = statistikk.beregn(con, "x", 3, [], ETTERPAA)
+    assert (o.i_rute_prosent, s.i_rute_prosent) == (0, 0)
+
+
+def test_ny_sanntid_oppdaterer_fortsatt():
+    con = db()
+    statistikk.registrer(con, "x", [a("2026-12-16", "07:08", "07:41", forsinket_ank=2)],
+                         datetime(2026, 12, 16, 7, 30, tzinfo=TZ))
+    statistikk.registrer(con, "x", [a("2026-12-16", "07:08", "07:41", forsinket_ank=5)],
+                         datetime(2026, 12, 16, 7, 50, tzinfo=TZ))
+    [r] = con.execute("SELECT * FROM avgang").fetchall()
+    assert r["forsinkelse_ankomst"] == 5
+
+
+def test_avganger_uten_sanntid_telles_ikke():
+    con = db()
+    statistikk.registrer(con, "x", [a("2026-12-16", "07:08", "07:41", sanntid=False),
+                                    a("2026-12-16", "07:38", "08:11", forsinket_ank=1)], ETTERPAA)
+    _, o, per = statistikk.beregn(con, "x", 3, [], ETTERPAA)
+    assert o.avganger == 1 and [p.tid for p in per] == ["07:38"]
+
+
+def test_data_fra_foer_0_7_3_slettes(tmp_path):
+    import sqlite3
+    fil = tmp_path / "statistikk.db"
+    gammel = sqlite3.connect(fil)
+    gammel.execute(statistikk.SKJEMA.replace(
+        "    sanntid INTEGER,               -- 1 = sanntid fra Entur, 0 = bare rutetid\n", ""))
+    gammel.execute("INSERT INTO avgang VALUES ('x','2026-12-15','08:08','R13','2026-12-15T08:08:00+01:00',"
+                   "'2026-12-15T08:08:00+01:00','2026-12-15T08:41:00+01:00','2026-12-15T08:45:00+01:00',"
+                   "0,4,0,NULL,0,NULL,'2026-12-15T09:00:00+01:00')")
+    gammel.commit(); gammel.close()
+    con = statistikk.koble(fil)
+    assert con.execute("SELECT COUNT(*) FROM avgang").fetchone()[0] == 0
+    statistikk.registrer(con, "x", [a("2026-12-17", "08:08", "08:41", forsinket_ank=4)], ETTERPAA)
+    _, o, _ = statistikk.beregn(con, "x", 3, [], ETTERPAA)
+    assert o.avganger == 1 and o.i_rute_prosent == 0
+    assert statistikk.koble(fil).execute("SELECT COUNT(*) FROM avgang").fetchone()[0] == 1  # bare én gang

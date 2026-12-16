@@ -198,12 +198,13 @@ Dette er en prognose. Rutetider, planlagt arbeid, buss for tog, kort tog og bele
 
 ### Statistikk
 
-Fanen **Statistikk** viser hvordan pendleravgangene har gått. Knirkefritt lagrer selv hvordan hver avgang i pendlervinduene gikk, fra du installerte versjon 0.7.0, fordi Entur bare har faktiske tider for i dag.
+Fanen **Statistikk** viser hvordan pendleravgangene har gått. Knirkefritt lagrer selv hvordan hver avgang i pendlervinduene gikk, fra du installerte versjon 0.7.3 (data fra 0.7.0–0.7.2 ble slettet, se endringsloggen), fordi Entur bare har faktiske tider for i dag.
 
 - **Oppsummering:** andel i rute, innstilte, kort tog, knirkefrie avganger og knirkefrie dager med din første faste avgang (⭐).
 - **Per avgang:** andel i rute, median forsinkelse ved ankomst, innstilte og kort tog.
 - **I rute** betyr fremme mindre enn terskelen forsinket (standard 3 min). **Knirkefri** betyr i rute, uten avvik, ståplass eller kort tog.
 - Velg strekning og periode (20 dager eller 3 måneder) øverst. Bare pendlerstrekningene er med.
+- Bare avganger med sanntid fra Entur telles. Utpå dagen sender Entur bare rutetider for morgenens tog, og de får ikke overskrive det som ble lagret i sanntid.
 
 ### Belegg
 

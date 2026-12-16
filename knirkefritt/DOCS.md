@@ -204,6 +204,7 @@ Fanen **Statistikk** viser hvordan pendleravgangene har gått. Knirkefritt lagre
 - **Per avgang:** andel i rute, median forsinkelse ved ankomst, innstilte og kort tog.
 - **I rute** betyr fremme mindre enn terskelen forsinket (standard 3 min). **Knirkefri** betyr i rute, uten avvik, ståplass eller kort tog.
 - Velg strekning og periode (20 dager eller 3 måneder) øverst. Bare pendlerstrekningene er med.
+- Bare avganger med sanntid fra Entur telles. Utpå dagen sender Entur bare rutetider for morgenens tog, og de får ikke overskrive det som ble lagret i sanntid.
 
 ### Belegg
 

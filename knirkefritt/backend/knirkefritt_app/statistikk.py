@@ -7,6 +7,10 @@ SQLite (statistikk.db i datamappen). Faktiske tider erstatter de forventede når
 Belegg, kort tog og avvik kan forsvinne fra Entur etter avgang, så de beholdes fra tidligere
 observasjoner samme dag.
 
+Utpå dagen slutter Entur å sende sanntid for avgangene tidligere samme dag, og svarer med
+rutetidene i stedet. Slike svar får aldri overskrive en avgang som er lagret med sanntid, og
+avganger som aldri fikk sanntid, telles ikke med i statistikken.
+
 Definisjoner:
 - I rute: ikke innstilt, og ankomsten er forsinket mindre enn terskelen (samme regel som Nå).
 - Knirkefri avgang: i rute, uten avvik, uten ståplass/fullt og ikke kort tog.
@@ -50,6 +54,7 @@ CREATE TABLE IF NOT EXISTS avgang (
     kort_tog INTEGER NOT NULL,
     avvik TEXT,
     oppdatert TEXT NOT NULL,
+    sanntid INTEGER,               -- 1 = sanntid fra Entur, 0 = bare rutetid, NULL = lagret før 0.7.3
     PRIMARY KEY (strekning, dato, tid)
 )
 """
@@ -57,19 +62,21 @@ CREATE TABLE IF NOT EXISTS avgang (
 LAGRE = """
 INSERT INTO avgang VALUES (:strekning, :dato, :tid, :linje, :planlagt_avgang, :forventet_avgang,
     :planlagt_ankomst, :forventet_ankomst, :forsinkelse_avgang, :forsinkelse_ankomst, :innstilt,
-    :belegg, :kort_tog, :avvik, :oppdatert)
+    :belegg, :kort_tog, :avvik, :oppdatert, :sanntid)
 ON CONFLICT (strekning, dato, tid) DO UPDATE SET
-    linje = excluded.linje,
-    forventet_avgang = excluded.forventet_avgang,
-    forventet_ankomst = excluded.forventet_ankomst,
-    forsinkelse_avgang = excluded.forsinkelse_avgang,
-    forsinkelse_ankomst = excluded.forsinkelse_ankomst,
-    innstilt = excluded.innstilt,
+    linje = COALESCE(excluded.linje, avgang.linje),
+    -- rutetid (uten sanntid) skal aldri erstatte det vi har sett i sanntid
+    forventet_avgang = CASE WHEN {ny} THEN excluded.forventet_avgang ELSE avgang.forventet_avgang END,
+    forventet_ankomst = CASE WHEN {ny} THEN excluded.forventet_ankomst ELSE avgang.forventet_ankomst END,
+    forsinkelse_avgang = CASE WHEN {ny} THEN excluded.forsinkelse_avgang ELSE avgang.forsinkelse_avgang END,
+    forsinkelse_ankomst = CASE WHEN {ny} THEN excluded.forsinkelse_ankomst ELSE avgang.forsinkelse_ankomst END,
+    innstilt = CASE WHEN {ny} THEN excluded.innstilt ELSE avgang.innstilt END,
+    sanntid = MAX(excluded.sanntid, COALESCE(avgang.sanntid, 0)),
     belegg = COALESCE(excluded.belegg, avgang.belegg),
     kort_tog = MAX(excluded.kort_tog, avgang.kort_tog),
     avvik = COALESCE(avgang.avvik, excluded.avvik),
     oppdatert = excluded.oppdatert
-"""
+""".replace("{ny}", "(excluded.sanntid = 1 OR COALESCE(avgang.sanntid, 0) = 0)")
 
 
 def koble(fil=None) -> sqlite3.Connection:
@@ -79,6 +86,10 @@ def koble(fil=None) -> sqlite3.Connection:
     con = sqlite3.connect(fil)
     con.row_factory = sqlite3.Row
     con.execute(SKJEMA)
+    kolonner = {r["name"] for r in con.execute("PRAGMA table_info(avgang)")}
+    if "sanntid" not in kolonner:  # databaser fra 0.7.0–0.7.2
+        with con:
+            con.execute("ALTER TABLE avgang ADD COLUMN sanntid INTEGER")
     return con
 
 
@@ -105,6 +116,7 @@ def registrer(con: sqlite3.Connection, strekning: str, avganger: list[Avgang], n
         "kort_tog": int(a.kort_tog),
         "avvik": a.avvik,
         "oppdatert": naa.isoformat(),
+        "sanntid": int(a.sanntid),
     } for a in avganger if not a.buss_for_tog]
     with con:
         con.executemany(LAGRE, rader)
@@ -190,7 +202,9 @@ def _prosent(del_: int, hele: int) -> int | None:
 def beregn(con: sqlite3.Connection, strekning: str, terskel: int, mine: list[str],
            naa: datetime, periode: int = 20) -> tuple[int, Oppsummering, list[AvgangStat]]:
     """Gir (dager med data, oppsummering, per avgang) for de siste `periode` dagene med data."""
-    rader = [r for r in con.execute("SELECT * FROM avgang WHERE strekning = ? ORDER BY dato, tid", (strekning,))
+    # sanntid 0: Entur ga aldri sanntid for avgangen, så vi vet ikke hvordan den gikk
+    rader = [r for r in con.execute("SELECT * FROM avgang WHERE strekning = ? AND sanntid IS NOT 0 "
+                                    "ORDER BY dato, tid", (strekning,))
              if _ferdig(r, naa)]
     datoer = sorted({r["dato"] for r in rader})[-periode:]
     rader = [r for r in rader if r["dato"] in set(datoer)]

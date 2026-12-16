@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 0.7.3
+
+- **Rettet: statistikken mistet forsinkelser.** Utpå dagen slutter Entur å sende sanntid for morgenens tog og svarer med rutetidene i stedet. Knirkefritt lagret da rutetidene over de ekte forsinkelsene, så avganger som hadde vært forsinket, ble talt som i rute. Nå får et svar uten sanntid aldri overskrive en avgang som er lagret med sanntid.
+- Avganger som aldri fikk sanntid fra Entur, telles ikke med i statistikken, fordi vi ikke vet hvordan de gikk.
+- Forsinkelser som alt er overskrevet, kan ikke hentes tilbake. Data som ble lagret før 0.7.3, telles fortsatt med.
+
 ## 0.7.2
 
 - **Fremover viser alle avgangene**, ikke bare pendlervinduene: resten av dagen i dag, og hele døgnet for hver dag til og med neste pendlerdag, i begge pendlerretningene.

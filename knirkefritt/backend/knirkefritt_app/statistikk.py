@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS avgang (
     kort_tog INTEGER NOT NULL,
     avvik TEXT,
     oppdatert TEXT NOT NULL,
-    sanntid INTEGER,               -- 1 = sanntid fra Entur, 0 = bare rutetid, NULL = lagret før 0.7.3
+    sanntid INTEGER,               -- 1 = sanntid fra Entur, 0 = bare rutetid
     PRIMARY KEY (strekning, dato, tid)
 )
 """
@@ -87,9 +87,12 @@ def koble(fil=None) -> sqlite3.Connection:
     con.row_factory = sqlite3.Row
     con.execute(SKJEMA)
     kolonner = {r["name"] for r in con.execute("PRAGMA table_info(avgang)")}
-    if "sanntid" not in kolonner:  # databaser fra 0.7.0–0.7.2
+    if "sanntid" not in kolonner:
+        # Databaser fra 0.7.0–0.7.2: forsinkelsene kan være overskrevet med rutetider, så de slettes
         with con:
+            con.execute("DELETE FROM avgang")
             con.execute("ALTER TABLE avgang ADD COLUMN sanntid INTEGER")
+        log.info("Slettet statistikk fra før 0.7.3")
     return con
 
 
@@ -203,7 +206,7 @@ def beregn(con: sqlite3.Connection, strekning: str, terskel: int, mine: list[str
            naa: datetime, periode: int = 20) -> tuple[int, Oppsummering, list[AvgangStat]]:
     """Gir (dager med data, oppsummering, per avgang) for de siste `periode` dagene med data."""
     # sanntid 0: Entur ga aldri sanntid for avgangen, så vi vet ikke hvordan den gikk
-    rader = [r for r in con.execute("SELECT * FROM avgang WHERE strekning = ? AND sanntid IS NOT 0 "
+    rader = [r for r in con.execute("SELECT * FROM avgang WHERE strekning = ? AND sanntid = 1 "
                                     "ORDER BY dato, tid", (strekning,))
              if _ferdig(r, naa)]
     datoer = sorted({r["dato"] for r in rader})[-periode:]

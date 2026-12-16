@@ -132,16 +132,19 @@ def test_avganger_uten_sanntid_telles_ikke():
     assert o.avganger == 1 and [p.tid for p in per] == ["07:38"]
 
 
-def test_gammel_database_faar_sanntid_kolonne(tmp_path):
+def test_data_fra_foer_0_7_3_slettes(tmp_path):
     import sqlite3
     fil = tmp_path / "statistikk.db"
     gammel = sqlite3.connect(fil)
     gammel.execute(statistikk.SKJEMA.replace(
-        "    sanntid INTEGER,               -- 1 = sanntid fra Entur, 0 = bare rutetid, NULL = lagret før 0.7.3\n", ""))
+        "    sanntid INTEGER,               -- 1 = sanntid fra Entur, 0 = bare rutetid\n", ""))
     gammel.execute("INSERT INTO avgang VALUES ('x','2026-12-15','08:08','R13','2026-12-15T08:08:00+01:00',"
                    "'2026-12-15T08:08:00+01:00','2026-12-15T08:41:00+01:00','2026-12-15T08:45:00+01:00',"
                    "0,4,0,NULL,0,NULL,'2026-12-15T09:00:00+01:00')")
     gammel.commit(); gammel.close()
     con = statistikk.koble(fil)
+    assert con.execute("SELECT COUNT(*) FROM avgang").fetchone()[0] == 0
+    statistikk.registrer(con, "x", [a("2026-12-17", "08:08", "08:41", forsinket_ank=4)], ETTERPAA)
     _, o, _ = statistikk.beregn(con, "x", 3, [], ETTERPAA)
-    assert o.avganger == 1 and o.i_rute_prosent == 0  # gamle rader telles fortsatt
+    assert o.avganger == 1 and o.i_rute_prosent == 0
+    assert statistikk.koble(fil).execute("SELECT COUNT(*) FROM avgang").fetchone()[0] == 1  # bare én gang

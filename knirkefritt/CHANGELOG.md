@@ -2,6 +2,9 @@
 
 ## 0.7.5
 
+- **Stolpe per dag i Statistikk.** Trykk på en avgang for å se hvordan den gikk hver dag i perioden. Høyden er forsinkelsen ved ankomst, og fargen er status: grønn (knirkefri), gul (kort tog, avvik eller ståplass), rød (forsinket over terskelen) og rød ✕ (innstilt). En stiplet linje viser terskelen. Trykk på en stolpe for detaljene: «Tor 26. nov · fremme 09:21 · +10 min».
+- Raden viser også den største forsinkelsen: «verst +12 min».
+- Rettet manglende mellomrom i «siste 3 dager (av 20)».
 - **«Kort tog» som gul overskrift** når du åpner en avgang i listen, på samme måte som andre varsler, med antall vogner når Vy oppgir det: «Kort tog: 5 av 10 vogner», i samme form som Vy sine titler («Stengt: …», «Færre spor: …»), og Vy sin forklaring under.
 
 ## 0.7.4

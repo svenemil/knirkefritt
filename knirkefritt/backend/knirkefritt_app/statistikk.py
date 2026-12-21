@@ -24,6 +24,8 @@ from datetime import datetime, timedelta
 from statistics import median
 from zoneinfo import ZoneInfo
 
+from typing import Literal
+
 from pydantic import BaseModel
 
 from .entur import EnturKlient
@@ -160,6 +162,17 @@ class Oppsummering(BaseModel):
     fast_avgang: str | None = None  # din første faste avgang, «08:08»
 
 
+class Dag(BaseModel):
+    """Hvordan én avgang gikk én dag. Eksempel: 2026-12-16, +6 min, «forsinket», fremme 08:47."""
+    dato: str
+    status: Literal["knirkefri", "knirk", "forsinket", "innstilt"] | None  # None: ingen data den dagen
+    forsinkelse: int | None = None  # ved ankomst
+    ankomst: str | None = None  # forventet/faktisk ankomst, «08:47»
+    kort_tog: bool = False
+    belegg: str | None = None
+    avvik: str | None = None
+
+
 class AvgangStat(BaseModel):
     tid: str
     linje: str | None
@@ -169,6 +182,8 @@ class AvgangStat(BaseModel):
     innstilt: int
     kort_tog: int
     min_avgang: bool
+    verst: int | None = None  # største forsinkelse ved ankomst, uten innstilte
+    historikk: list[Dag] = []  # én per dag i perioden, eldst først
 
 
 class StatistikkSvar(BaseModel):
@@ -196,6 +211,26 @@ def i_rute(r, terskel: int) -> bool:
 def knirkefri(r, terskel: int) -> bool:
     return (i_rute(r, terskel) and not r["avvik"] and not r["kort_tog"]
             and r["belegg"] not in ("staaplass", "fullt"))
+
+
+def dagstatus(r, terskel: int) -> str:
+    """Fargen på dagens stolpe: innstilt, forsinket (over terskelen), knirk (kort tog, avvik,
+    ståplass) eller knirkefri."""
+    if r["innstilt"]:
+        return "innstilt"
+    if not i_rute(r, terskel):
+        return "forsinket"
+    return "knirkefri" if knirkefri(r, terskel) else "knirk"
+
+
+def _dag(dato: str, r, terskel: int) -> Dag:
+    if r is None:
+        return Dag(dato=dato, status=None)
+    return Dag(dato=dato, status=dagstatus(r, terskel),
+               forsinkelse=None if r["innstilt"] else r["forsinkelse_ankomst"],
+               ankomst=None if r["innstilt"] else datetime.fromisoformat(r["forventet_ankomst"]).astimezone(TZ)
+               .strftime("%H:%M"),
+               kort_tog=bool(r["kort_tog"]), belegg=r["belegg"], avvik=r["avvik"])
 
 
 def _prosent(del_: int, hele: int) -> int | None:
@@ -231,6 +266,7 @@ def beregn(con: sqlite3.Connection, strekning: str, terskel: int, mine: list[str
     avganger = []
     for tid, rr in sorted(per_tid.items()):
         kjorte = [r["forsinkelse_ankomst"] for r in rr if not r["innstilt"]]
+        per_dato = {r["dato"]: r for r in rr}
         avganger.append(AvgangStat(
             tid=tid,
             linje=next((r["linje"] for r in reversed(rr) if r["linje"]), None),
@@ -240,6 +276,8 @@ def beregn(con: sqlite3.Connection, strekning: str, terskel: int, mine: list[str
             innstilt=sum(r["innstilt"] for r in rr),
             kort_tog=sum(r["kort_tog"] for r in rr),
             min_avgang=tid in mine,
+            verst=max(kjorte) if kjorte else None,
+            historikk=[_dag(d, per_dato.get(d), terskel) for d in datoer],
         ))
     return len(datoer), oppsummering, avganger
 

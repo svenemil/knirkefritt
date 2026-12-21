@@ -148,3 +148,17 @@ def test_data_fra_foer_0_7_3_slettes(tmp_path):
     _, o, _ = statistikk.beregn(con, "x", 3, [], ETTERPAA)
     assert o.avganger == 1 and o.i_rute_prosent == 0
     assert statistikk.koble(fil).execute("SELECT COUNT(*) FROM avgang").fetchone()[0] == 1  # bare én gang
+
+
+def test_historikk_per_dag_med_status_og_hull():
+    con = db()
+    statistikk.registrer(con, "x", [a("2026-12-14", "08:08", "08:41"), a("2026-12-14", "08:38", "09:11")], ETTERPAA)
+    statistikk.registrer(con, "x", [a("2026-12-15", "08:38", "09:11", 6)], ETTERPAA)
+    statistikk.registrer(con, "x", [a("2026-12-16", "08:08", "08:41", 1, sit=[FAERRE]),
+                                    a("2026-12-16", "08:38", "09:11", innstilt=True)], ETTERPAA)
+    _, _, per = statistikk.beregn(con, "x", 3, [], ETTERPAA)
+    h = {p.tid: p for p in per}
+    assert [(d.dato[-2:], d.status, d.forsinkelse) for d in h["08:08"].historikk] == [
+        ("14", "knirkefri", 0), ("15", None, None), ("16", "knirk", 1)]
+    assert [d.status for d in h["08:38"].historikk] == ["knirkefri", "forsinket", "innstilt"]
+    assert h["08:38"].historikk[1].ankomst == "09:17" and h["08:38"].verst == 6

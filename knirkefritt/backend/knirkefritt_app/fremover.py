@@ -29,6 +29,7 @@ from .status import (
     nyttige_bussreiser,
     rekkefolge,
     samle_meldinger,
+    marker_usikre,
     til_avgang,
     til_bussreise,
     trangt,
@@ -120,7 +121,7 @@ async def _tur(entur: EnturKlient, innst: Innstillinger, s: Strekning, start: da
     terskel = innst.terskel_forsinkelse_min
     mine = sorted({t for v in innst.pendling.vinduer if v.strekning == s.id for t in v.mine_avganger})
     legs = await entur.direkte_reiser(s.fra, s.til, antall=100, tid=start, modus=s.transport, vindu=minutter)
-    tog = [til_avgang(leg, terskel, mine, s.gangtid_min, s.gangtid_rask_min) for leg in legs]
+    tog = marker_usikre([til_avgang(leg, terskel, mine, s.gangtid_min, s.gangtid_rask_min) for leg in legs])
     busser: list[Avgang] = []
     if s.transport == "rail":
         try:

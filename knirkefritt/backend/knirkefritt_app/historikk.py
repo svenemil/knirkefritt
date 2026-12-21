@@ -25,7 +25,7 @@ from datetime import datetime, timedelta
 from pydantic import BaseModel
 
 from .innstillinger import DATA_DIR
-from .status import _norsk
+from .status import _norsk, _rens
 
 log = logging.getLogger("knirkefritt")
 
@@ -129,14 +129,14 @@ def oppdater(lager: dict, situasjoner: list[dict], naa: datetime, omraader: list
     varsler = lager.setdefault("varsler", {})
     sett = set()
     for sit in situasjoner:
-        tittel = _norsk(sit.get("summary"))
+        tittel = _rens(_norsk(sit.get("summary")))
         berort = {o.id: t for o in omraader if (t := treff(sit, o)) is not None}
         if not berort or not tittel:
             continue
         sid = sit["id"]
         sett.add(sid)
         tid = sit.get("versionedAtTime") or sit.get("creationTime") or naa.isoformat()
-        tekst = _norsk(sit.get("description"))
+        tekst = _rens(_norsk(sit.get("description")))
         v = varsler.get(sid)
         if v is None:
             v = varsler[sid] = {"id": sid, "strekninger": {}, "versjoner": [],

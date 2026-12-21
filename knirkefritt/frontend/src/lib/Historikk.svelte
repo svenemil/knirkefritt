@@ -49,7 +49,7 @@
                   <span>
                     {#if v.tittel !== h.tittel || h.antall > 1}<b>{v.tittel}</b>{/if}
                     {#if v.tekst || v.avganger?.length}
-                      <span class="tekst">{#if v.avganger?.length}<span class="hvilke">{avganger(v.avganger)}:</span>{/if}{v.tekst ?? ''}</span>
+                      <span class="tekst">{#if v.avganger?.length}<span class="hvilke">{avganger(v.avganger)}{v.tekst ? ':' : ''}</span>{/if}{v.tekst ?? ''}</span>
                     {/if}
                   </span>
                 </li>

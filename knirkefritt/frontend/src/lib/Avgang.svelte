@@ -74,7 +74,7 @@
     <p>{[a.buss_for_tog ? '' : forste, !a.innstilt && omTekst(a.forventet_avgang) && `avgang ${omTekst(a.forventet_avgang)}`, beleggNavn].filter(Boolean).join(' · ')}</p>
     {#if merAvvik}<p class="avvik">{merAvvik}</p>{/if}
     {#each andreMeldinger as m (m.tittel)}<p class="avvik">{m.tittel}{#if m.tekst}<span class="tekst">{m.tekst}</span>{/if}</p>{/each}
-    {#if kort}<p class="avvik">Kort tog{#if a.vogner}<span class="vogner">{` · ${a.vogner} vogner`}</span>{/if}{#if kortForklaring}<span class="tekst">{kortForklaring}</span>{/if}</p>{/if}
+    {#if kort}<p class="avvik">Kort tog{#if a.vogner}<span class="vogner">{`: ${a.vogner} vogner`}</span>{/if}{#if kortForklaring}<span class="tekst">{kortForklaring}</span>{/if}</p>{/if}
   </div>
 {/snippet}
 {#if ofte}

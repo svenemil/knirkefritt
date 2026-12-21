@@ -2,7 +2,7 @@
 
 ## 0.7.5
 
-- **«Kort tog» som gul overskrift** når du åpner en avgang i listen, på samme måte som andre varsler, med antall vogner når Vy oppgir det: «Kort tog · 5 av 10 vogner», og Vy sin forklaring under.
+- **«Kort tog» som gul overskrift** når du åpner en avgang i listen, på samme måte som andre varsler, med antall vogner når Vy oppgir det: «Kort tog: 5 av 10 vogner», i samme form som Vy sine titler («Stengt: …», «Færre spor: …»), og Vy sin forklaring under.
 
 ## 0.7.4
 

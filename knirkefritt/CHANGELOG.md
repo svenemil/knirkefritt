@@ -1,5 +1,15 @@
 # Endringslogg
 
+## 0.7.4
+
+Lærdom fra stengt Vestfossen–Mjøndalen på R12 (21. desember 2026).
+
+- **Tog + bytte + buss vises.** Når bare en del av strekningen har buss for tog, viser Knirkefritt reisen med bytte, for eksempel «R12 til Mjøndalen, buss videre» fra Drammen til Hokksund. Før sto bare det innstilte toget der.
+- **Usikre tog når strekningen er stengt.** Kjører et tog gjennom en stengt strekning uten å ha fått varselet selv (F5 Kongsberg → Oslo S), vises det som knirk med «Usikker: Vestfossen–Mjøndalen stengt», og anbefales ikke som knirkefritt.
+- **Riktig varsel på raden.** Har et tog flere varsler, står «Buss for tog …» først, så «Stengt …» og «Innstilt …». «Planlegger alternativ transport» kommer sist.
+- **Gange etter bussen** regnes med i ankomsten, for eksempel fra Strømsø torg til Drammen stasjon.
+- **Tomme varsler fra Vy:** «på grunn av .» uten grunn fjernes, og historikken viser ikke kolon når varselet ikke har tekst.
+
 ## 0.7.3
 
 - **Rettet: statistikken mistet forsinkelser.** Utpå dagen slutter Entur å sende sanntid for morgenens tog og svarer med rutetidene i stedet. Knirkefritt lagret da rutetidene over de ekte forsinkelsene, så avganger som hadde vært forsinket, ble talt som i rute. Nå får et svar uten sanntid aldri overskrive en avgang som er lagret med sanntid.

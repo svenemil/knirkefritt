@@ -6,7 +6,7 @@ import re
 from datetime import datetime, timedelta
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 Status = Literal["knirkefritt", "halvknirk", "knirk", "innstilt"]  # halvknirk brukes bare i Dom
 Belegg = Literal["mye_plass", "faa_seter", "staaplass", "fullt"]
@@ -80,6 +80,7 @@ class Avgang(BaseModel):
     avvik: str | None = None  # pågående hendelse, f.eks. «Stengt: Ål–Geilo»; gjør avgangen knirkete
     buss_for_tog: bool = False  # minst én del av reisen er buss for tog (avvik = «Buss for tog»)
     deler: list[Del] = []  # delene av reisen, bare for buss for tog
+    stopp: list[str] = Field(default=[], exclude=True)  # stasjonene toget stopper på, fra og til medregnet
     bytter: int = 0
 
     @property
@@ -106,13 +107,41 @@ def _norsk(tekster: list[dict] | None) -> str | None:
     return tekster[0]["value"]
 
 
+_TOM_GRUNN = re.compile(r"\s+på grunn av\s*\.", re.IGNORECASE)
+
+
+def _rens(tekst: str | None) -> str | None:
+    """Fjerner «på grunn av .» når Vy ikke har fylt inn grunnen, og gir None for tom tekst.
+
+    Eksempel: «Toget er innstilt mellom Oslo S og Kongsberg på grunn av .» → «… og Kongsberg.»
+    """
+    if not tekst:
+        return None
+    tekst = _TOM_GRUNN.sub(".", tekst).strip()
+    return tekst or None
+
+
 def til_melding(s: dict) -> Melding | None:
     """Entur-situasjon → Melding, eller None hvis den mangler tittel."""
-    tittel = _norsk(s.get("summary"))
+    tittel = _rens(_norsk(s.get("summary")))
     if not tittel:
         return None
-    return Melding(id=s.get("id") or tittel, tittel=tittel, tekst=_norsk(s.get("description")),
+    return Melding(id=s.get("id") or tittel, tittel=tittel, tekst=_rens(_norsk(s.get("description"))),
                    hendelse=s.get("reportType") == "incident")
+
+
+def _alvor(tittel: str) -> int:
+    """Hvilken hendelse som skal stå på raden når det er flere: lavest først.
+
+    «Buss for tog …» sier hva du gjør, så «Stengt: …», «Innstilt …», andre, og til sist
+    «Planlegger …», som bare sier at Vy jobber med saken.
+    """
+    t = tittel.strip().lower()
+    for i, start in enumerate(("buss for tog", "stengt", "innstilt")):
+        if t.startswith(start):
+            return i
+    return 4 if t.startswith("planlegger") else 3
+
 
 
 def _minutter(fra: datetime, til: datetime) -> int:
@@ -139,8 +168,9 @@ def til_avgang(leg: dict, terskel_min: int, mine_avganger: list[str],
     meldinger = [m for s in leg.get("situations") or [] if (m := til_melding(s))]
     kort_tog, vogner = _kort_tog(meldinger)
     # Akutte hendelser (ikke «Færre vogner», som har egen regel)
-    avvik = None if innstilt else next((m.tittel for m in meldinger if m.hendelse
-                                         and m.tittel.strip().lower() not in KORT_TOG_TITLER), None)
+    hendelser = sorted((m.tittel for m in meldinger if m.hendelse
+                        and m.tittel.strip().lower() not in KORT_TOG_TITLER), key=_alvor)
+    avvik = None if innstilt else next(iter(hendelser), None)
 
     grunner: list[str] = []
     if innstilt:
@@ -179,6 +209,8 @@ def til_avgang(leg: dict, terskel_min: int, mine_avganger: list[str],
         vogner=vogner,
         gaa_senest_rask=forventet - timedelta(
             minutes=gangtid_min if gangtid_rask_min is None else gangtid_rask_min),
+        stopp=[_sted(leg.get("fromPlace")), *(_sted(q) for q in leg.get("intermediateQuays") or []),
+               _sted(leg.get("toPlace"))],
     )
 
 
@@ -225,6 +257,9 @@ def til_bussreise(legs: list[dict], terskel_min: int, mine_avganger: list[str],
     forst, sist = kjoring[0], kjoring[-1]
     gange = sum(leg.get("duration") or 0 for leg in legs[:legs.index(forst)] if leg["mode"] == "foot")
     ekstra = -(-gange // 60)  # hele minutter, rundet opp
+    # Gange etter siste del, f.eks. fra bussen på Strømsø torg til Drammen stasjon: kommer med i ankomsten
+    gange_etter = sum(leg.get("duration") or 0 for leg in legs[legs.index(sist) + 1:] if leg["mode"] == "foot")
+    etter = timedelta(minutes=-(-gange_etter // 60))
     situasjoner = {(sit.get("id") or str(sit.get("summary"))): sit
                    for leg in kjoring for sit in leg.get("situations") or []}
     samlet = forst | {"toEstimatedCall": sist["toEstimatedCall"], "situations": list(situasjoner.values())}
@@ -247,6 +282,8 @@ def til_bussreise(legs: list[dict], terskel_min: int, mine_avganger: list[str],
         "status": a.status if a.innstilt else "knirk",
         "kort_tog": False,
         "vogner": None,
+        "planlagt_ankomst": a.planlagt_ankomst + etter,
+        "forventet_ankomst": a.forventet_ankomst + etter,
     })
 
 
@@ -309,6 +346,50 @@ def uten_felles_hendelser(avganger: list[Avgang]) -> list[Avgang]:
         grunner = [g for g in a.grunner if g not in felles]
         status = a.status if a.innstilt else ("knirk" if grunner else "knirkefritt")
         ut.append(a.model_copy(update={"grunner": grunner, "status": status}))
+    return ut
+
+
+_STENGT = re.compile(r"^\s*stengt:\s*(.+?)\s*[–—-]\s*(.+?)\s*$", re.IGNORECASE)
+USIKKER = "Usikker"
+
+
+def _stengte(tog: list[Avgang]) -> list[tuple[str, str, str]]:
+    """Stengte strekninger som ligger på din strekning: [(tittel, fra, til)].
+
+    «Stengt: Vestfossen–Mjøndalen» regnes med når minst ett tog på strekningen stopper på begge
+    stasjonene (R12 Kongsberg → Oslo S), ikke når varselet bare følger linjen (R12 Drammen → Oslo S).
+    """
+    funnet: dict[str, tuple[str, str, str]] = {}
+    for a in tog:
+        stopp = {x.lower() for x in a.stopp}
+        for m in a.meldinger:
+            treff = _STENGT.match(m.tittel) if m.hendelse else None
+            if treff and treff[1].lower() in stopp and treff[2].lower() in stopp:
+                funnet.setdefault(m.tittel, (m.tittel, treff[1], treff[2]))
+    return list(funnet.values())
+
+
+def marker_usikre(tog: list[Avgang]) -> list[Avgang]:
+    """Tog uten eget varsel blir usikre når en del av strekningen er stengt.
+
+    Eksempel: Vestfossen–Mjøndalen er stengt, og R12 har varselet. F5 11:17 Kongsberg → Oslo S
+    kjører samme vei uten å stoppe der, og har ikke fått varselet ennå. Den skal ikke vises som
+    knirkefri: «Usikker: Vestfossen–Mjøndalen stengt».
+    """
+    stengte = _stengte(tog)
+    if not stengte:
+        return tog
+    tekst = f"{USIKKER}: {stengte[0][1]}–{stengte[0][2]} stengt"
+    ut = []
+    for a in tog:
+        if a.innstilt or a.buss_for_tog or any(m.tittel == s[0] for m in a.meldinger for s in stengte):
+            ut.append(a)
+            continue
+        ut.append(a.model_copy(update={
+            "avvik": a.avvik or tekst,
+            "grunner": a.grunner + [tekst],
+            "status": "knirk",
+        }))
     return ut
 
 

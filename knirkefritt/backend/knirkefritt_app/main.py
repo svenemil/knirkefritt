@@ -38,7 +38,7 @@ from .innstillinger import (
 from .profil import AktivStrekning, aktiv_strekning, velg_strekning
 from .status import (
     Avgang, Dom, Melding, del_opp, lag_dom, nyttige_bussreiser, paa_vei, samle_meldinger, skynd_deg, staaplass,
-    til_avgang, til_bussreise, til_melding, trang_tittel, uten_felles_hendelser,
+    marker_usikre, til_avgang, til_bussreise, til_melding, trang_tittel, uten_felles_hendelser,
 )
 
 TZ = ZoneInfo("Europe/Oslo")
@@ -234,7 +234,8 @@ async def _beregn(entur: EnturKlient, innst: Innstillinger, s: Strekning, tid: d
     """Henter avganger for én strekning og gir (hovedavganger, senere, dom, intervall i minutter, meldinger)."""
     mine = [t for v in innst.pendling.vinduer if v.strekning == s.id for t in v.mine_avganger]
     legs = await entur.direkte_reiser(s.fra, s.til, antall=20, modus=s.transport)
-    tog = [til_avgang(leg, innst.terskel_forsinkelse_min, mine, s.gangtid_min, s.gangtid_rask_min) for leg in legs]
+    tog = marker_usikre([til_avgang(leg, innst.terskel_forsinkelse_min, mine, s.gangtid_min, s.gangtid_rask_min)
+                         for leg in legs])
     # Buss for tog: egne avganger, også med bytte, når de er fremme før neste tog
     busser: list[Avgang] = []
     if s.transport == "rail":

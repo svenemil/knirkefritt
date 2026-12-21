@@ -43,7 +43,7 @@ query Reiser($fra: String!, $til: String!, $antall: Int!, $tid: DateTime, $vindu
         toPlace { name }
         line { id publicCode }
         serviceJourney { id }
-        intermediateQuays { stopPlace { id parent { id } } }
+        intermediateQuays { name stopPlace { id parent { id } } }
         fromEstimatedCall {
           aimedDepartureTime expectedDepartureTime realtime cancellation occupancyStatus
           quay { publicCode }
@@ -140,7 +140,7 @@ class EnturKlient:
 
     async def buss_for_tog(self, fra: str, til: str, tid: datetime | None = None) -> list[dict] | None:
         """Går det buss for tog på strekningen? None hvis ikke, ellers Entur-situasjonene (kan være tom)."""
-        moenstre = await self._reiser(fra, til, 6, tid, BUSS_FOR_TOG)
+        moenstre = await self._reiser(fra, til, 6, tid, BUSS_FOR_TOG, med_innstilte=False)
         legs = [leg for m in moenstre for leg in m["legs"]]
         if not any(leg.get("transportSubmode") == "railReplacementBus" for leg in legs):
             return None
@@ -156,9 +156,13 @@ class EnturKlient:
 
         Her er bytte lov, siden det er Vy som har bestemt det: buss Sande → Drammen og R13 videre.
         Reiser med bare tog og bytte er ikke med.
+
+        Innstilte tog tas ikke med i søket. Ellers svarer Entur med det innstilte toget i stedet
+        for tog, gange og buss, når bare en del av strekningen er stengt (R12 Drammen → Hokksund
+        med Mjøndalen–Vestfossen stengt: «R12 til Mjøndalen, gå 103 m, buss 09:04 videre»).
         """
         reiser = []
-        for moenster in await self._reiser(fra, til, antall, tid, BUSS_FOR_TOG, vindu):
+        for moenster in await self._reiser(fra, til, antall, tid, BUSS_FOR_TOG, vindu, med_innstilte=False):
             kjoring = [leg for leg in moenster["legs"] if leg["mode"] != "foot"]
             if (any(_er_buss_for_tog(leg) for leg in kjoring)
                     and all(leg["mode"] == "rail" or _er_buss_for_tog(leg) for leg in kjoring)):
@@ -180,9 +184,9 @@ class EnturKlient:
         return data["data"]["situations"]
 
     async def _reiser(self, fra: str, til: str, antall: int, tid: datetime | None,
-                      moduser_gql: str, vindu: int = 240) -> list[dict]:
+                      moduser_gql: str, vindu: int = 240, med_innstilte: bool = True) -> list[dict]:
         """Rå tripPatterns fra Entur, mellomlagret noen sekunder. `vindu` er søkevinduet i minutter."""
-        noekkel = (fra, til, antall, tid.isoformat() if tid else None, moduser_gql, vindu)
+        noekkel = (fra, til, antall, tid.isoformat() if tid else None, moduser_gql, vindu, med_innstilte)
         # Rutetider mange timer frem endrer seg sjelden: hold dem lenger
         levetid = 600 if tid and (tid - datetime.now(tid.tzinfo)).total_seconds() > 3600 else self._cache_sekunder
         treff = self._cache.get(noekkel)
@@ -195,6 +199,9 @@ class EnturKlient:
                      "tid": tid.isoformat() if tid else None, "vindu": vindu}
         try:
             sporring = SPORRING.replace("MODUSER", moduser_gql)
+            if not med_innstilte:
+                sporring = sporring.replace("    includeRealtimeCancellations: true\n", "").replace(
+                    "    includePlannedCancellations: true\n", "")
             svar = await self._http.post(URL, json={"query": sporring, "variables": variabler})
             svar.raise_for_status()
             data = svar.json()
